@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { getJobWithOrganization, getJobApplications } from "@/lib/services/job-service";
-import JobDetailClient from "./components/job-detail-client";
+import JobDetailClient from "./content";
 
 interface JobDetailPageProps {
   params: { id: string };

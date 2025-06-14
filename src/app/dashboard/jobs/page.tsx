@@ -1,5 +1,5 @@
 import { getJobsData } from "@/lib/services/job-service";
-import { JobsClient } from "./jobs-client";
+import { JobsClient } from "./content";
 import { redirect } from "next/navigation";
 
 export default async function JobsPage() {
