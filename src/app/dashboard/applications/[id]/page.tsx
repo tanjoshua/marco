@@ -1,0 +1,332 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
+import { Application, Job } from "@/lib/types/database";
+
+// UI Components
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { toast } from "sonner";
+import { ArrowLeft, FileText, Mail, Phone, Calendar, CheckCircle2, XCircle } from "lucide-react";
+
+export default function ApplicationDetailPage({ params }: { params: { id: string } }) {
+  const router = useRouter();
+  const [application, setApplication] = useState<Application | null>(null);
+  const [job, setJob] = useState<Job | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [updating, setUpdating] = useState(false);
+
+  useEffect(() => {
+    async function fetchData() {
+      try {
+        setLoading(true);
+        const supabase = createClient();
+        
+        // Get application with job
+        const { data, error } = await supabase
+          .from('applications')
+          .select(`
+            *,
+            jobs (*)
+          `)
+          .eq('id', params.id)
+          .single();
+        
+        if (error || !data) {
+          console.error("Error fetching application:", error);
+          router.push('/dashboard/jobs');
+          return;
+        }
+        
+        setApplication(data);
+        if (data.jobs) {
+          setJob(data.jobs);
+        }
+      } catch (error) {
+        console.error("Error fetching data:", error);
+        router.push('/dashboard/jobs');
+      } finally {
+        setLoading(false);
+      }
+    }
+    
+    fetchData();
+  }, [params.id, router]);
+
+  const updateStatus = async (newStatus: 'submitted' | 'under_review' | 'interview' | 'accepted' | 'rejected') => {
+    if (!application) return;
+    
+    try {
+      setUpdating(true);
+      const supabase = createClient();
+      
+      const { error } = await supabase
+        .from('applications')
+        .update({ status: newStatus })
+        .eq('id', application.id);
+      
+      if (error) throw error;
+      
+      setApplication({
+        ...application,
+        status: newStatus
+      });
+      
+      toast("Status Updated", {
+        description: `Application status changed to ${newStatus.replace('_', ' ')}`,
+      });
+    } catch (error) {
+      console.error("Error updating status:", error);
+      toast("Error", {
+        description: "Failed to update application status",
+      });
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  const formatDate = (dateString?: string | null) => {
+    if (!dateString) return "—";
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-US', {
+      year: 'numeric', 
+      month: 'long', 
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  };
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'submitted':
+        return <Badge variant="outline">Submitted</Badge>;
+      case 'under_review':
+        return <Badge className="bg-blue-500 hover:bg-blue-600">Under Review</Badge>;
+      case 'interview':
+        return <Badge className="bg-purple-500 hover:bg-purple-600">Interview</Badge>;
+      case 'accepted':
+        return <Badge className="bg-green-500 hover:bg-green-600">Accepted</Badge>;
+      case 'rejected':
+        return <Badge className="bg-red-500 hover:bg-red-600">Rejected</Badge>;
+      default:
+        return <Badge variant="outline">{status}</Badge>;
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <p>Loading application data...</p>
+      </div>
+    );
+  }
+
+  if (!application || !job) {
+    return (
+      <div className="container max-w-3xl mx-auto py-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>Application Not Found</CardTitle>
+            <CardDescription>
+              The application you&apos;re looking for doesn&apos;t exist or you don&apos;t have permission to view it.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Link href="/dashboard/jobs">
+              <Button>
+                Back to Jobs
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center">
+          <Link href={`/dashboard/jobs/${job.id}`} className="mr-4">
+            <Button variant="ghost" size="sm">
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Back to Job
+            </Button>
+          </Link>
+          <h1 className="text-2xl font-bold tracking-tight">
+            Application for {job.title}
+          </h1>
+        </div>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* Applicant Details */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Applicant Information</CardTitle>
+            <CardDescription>
+              Applied on {formatDate(application.created_at)}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <h3 className="text-xl font-medium">{application.applicant_name}</h3>
+              
+              <div className="flex items-center space-x-1 text-sm text-gray-500">
+                <Mail className="h-4 w-4" />
+                <span>{application.applicant_email}</span>
+              </div>
+              
+              {/* Phone field removed for MVP */}
+              
+              <div className="flex items-center space-x-1 text-sm text-gray-500">
+                <Calendar className="h-4 w-4" />
+                <span>Applied {formatDate(application.created_at)}</span>
+              </div>
+            </div>
+            
+            <Separator />
+            
+            <div>
+              <div className="flex items-center">
+                <FileText className="h-4 w-4 mr-2" />
+                <h3 className="font-medium">Resume functionality simplified for MVP</h3>
+              </div>
+              <p className="text-sm text-gray-500">
+                Documents are linked via the documents table
+              </p>
+            </div>
+            
+            {/* Cover letter removed for MVP */}
+          </CardContent>
+        </Card>
+
+        {/* Application Status */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Application Status</CardTitle>
+            <CardDescription>
+              Manage the application status
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            {/* Current Status */}
+            <div className="space-y-2">
+              <div className="text-sm font-medium">Current Status</div>
+              <div>
+                {getStatusBadge(application.status)}
+              </div>
+            </div>
+            
+            {/* Update Status */}
+            <div className="space-y-2">
+              <div className="text-sm font-medium">Update Status</div>
+              <div className="flex space-x-2">
+                <Select
+                  disabled={updating}
+                  onValueChange={(value) => updateStatus(value as 'submitted' | 'under_review' | 'interview' | 'accepted' | 'rejected')}
+                >
+                  <SelectTrigger className="w-[200px]">
+                    <SelectValue placeholder="Select status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="submitted">Submitted</SelectItem>
+                    <SelectItem value="under_review">Under Review</SelectItem>
+                    <SelectItem value="interview">Interview</SelectItem>
+                    <SelectItem value="accepted">Accepted</SelectItem>
+                    <SelectItem value="rejected">Rejected</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            
+            <Separator />
+            
+            {/* Quick Actions */}
+            <div className="space-y-3">
+              <div className="text-sm font-medium">Quick Actions</div>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  variant="outline" 
+                  className="justify-start"
+                  onClick={() => {
+                    window.location.href = `mailto:${application.applicant_email}?subject=Regarding your application for ${job.title}`;
+                  }}
+                >
+                  <Mail className="h-4 w-4 mr-2" />
+                  Email Applicant
+                </Button>
+                <Button
+                  variant="outline"
+                  className="justify-start"
+                  onClick={() => updateStatus('interview' as 'submitted' | 'under_review' | 'interview' | 'accepted' | 'rejected')}
+                >
+                  <Calendar className="h-4 w-4 mr-2" />
+                  Schedule Interview
+                </Button>
+                <Button
+                  variant="outline"
+                  className="justify-start"
+                  onClick={() => updateStatus('accepted' as 'submitted' | 'under_review' | 'interview' | 'accepted' | 'rejected')}
+                >
+                  <CheckCircle2 className="h-4 w-4 mr-2" />
+                  Accept Applicant
+                </Button>
+                <Button
+                  variant="outline"
+                  className="justify-start"
+                  onClick={() => updateStatus('rejected' as 'submitted' | 'under_review' | 'interview' | 'accepted' | 'rejected')}
+                >
+                  <XCircle className="h-4 w-4 mr-2" />
+                  Reject Applicant
+                </Button>
+              </div>
+            </div>
+            
+            <Separator />
+            
+            {/* Notes & Info */}
+            <div className="space-y-2">
+              <h3 className="text-sm font-medium">About This Position</h3>
+              <div className="text-sm">
+                <div className="flex justify-between mb-1">
+                  <span className="text-gray-500">Job Title:</span>
+                  <span>{job.title}</span>
+                </div>
+                <div className="flex justify-between mb-1">
+                  <span className="text-gray-500">Type:</span>
+                  <span>{job.job_type}</span>
+                </div>
+                {job.location && (
+                  <div className="flex justify-between mb-1">
+                    <span className="text-gray-500">Location:</span>
+                    <span>{job.location}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
