@@ -1,6 +1,11 @@
 import { createClient } from "@/lib/supabase/server";
 import { Job, Application, Organization } from "@/lib/types/database";
 
+export interface JobsPageData {
+  jobs: Job[];
+  organization: Organization | null;
+}
+
 export async function createJob(job: Omit<Job, 'id' | 'created_at' | 'updated_at'>): Promise<Job | null> {
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -185,4 +190,54 @@ export async function getJobWithOrganization(jobId: string): Promise<{ job: Job;
     job: data as Job,
     organization: data.organizations as Organization
   };
+}
+
+export async function getJobsData(): Promise<JobsPageData> {
+  try {
+    const supabase = await createClient();
+
+    // Get current user (using getUser for security)
+    const { data: { user }, error } = await supabase.auth.getUser();
+    if (error || !user) {
+      return { jobs: [], organization: null };
+    }
+
+    // Get user's organization from the join table
+    const { data: userOrgData } = await supabase
+      .from('users_organizations')
+      .select('organization_id')
+      .eq('user_id', user.id)
+      .single();
+
+    if (!userOrgData?.organization_id) {
+      // User doesn't have an organization yet
+      return { jobs: [], organization: null };
+    }
+
+    // Get organization details
+    const { data: orgData } = await supabase
+      .from('organizations')
+      .select('*')
+      .eq('id', userOrgData.organization_id)
+      .single();
+
+    if (!orgData) {
+      return { jobs: [], organization: null };
+    }
+
+    // Get organization's jobs
+    const { data: jobsData } = await supabase
+      .from('jobs')
+      .select('*')
+      .eq('organization_id', orgData.id)
+      .order('created_at', { ascending: false });
+
+    return {
+      jobs: jobsData || [],
+      organization: orgData
+    };
+  } catch (error) {
+    console.error("Error fetching jobs data:", error);
+    return { jobs: [], organization: null };
+  }
 }
