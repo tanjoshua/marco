@@ -19,7 +19,7 @@ export type Job = {
   description: string;
   location?: string | null;
   job_type: string;
-  category?: string | null;
+  department?: string | null;
   status: 'draft' | 'published' | 'closed';
   published_at?: string | null;
   created_at: string;

@@ -1,0 +1,19 @@
+---
+description: 
+globs: 
+alwaysApply: true
+---
+This is a Next.js web application.
+- Fetch data on the server side whenever appropriate.
+- Separate server and client components when necessary.
+- Provide loading states for both server and client loading.
+
+Shadcn is used to create the user interface.
+- Toast is deprecated, use sonner instead.
+- Use a clean and professional aesthetic when making user interfaces.
+
+Supabase is used as the backend.
+- Supabase client and job service utilities are established and ready to use.
+- Project is not in production yet so migrations can be done easily not caring about data loss.
+- Make changes to the database schema using the MCP.
+

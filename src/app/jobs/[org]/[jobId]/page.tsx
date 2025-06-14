@@ -56,7 +56,7 @@ export default async function JobPage({ params }: JobPageProps) {
                             <h2 className="text-xl font-semibold mb-2">Details</h2>
                             <ul className="space-y-2 mb-6">
                                 <li>Type: {job.job_type}</li>
-                                {job.category && <li>Category: {job.category}</li>}
+                                {job.department && <li>Department: {job.department}</li>}
                             </ul>
                             <h2 className="text-xl font-semibold mb-2">How to Apply</h2>
                             <p>

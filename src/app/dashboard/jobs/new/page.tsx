@@ -51,9 +51,9 @@ export default function NewJobPage() {
     location: "",
     job_type: "full-time",
     description: "",
-    category: "",
+    department: "",
   });
-  
+
   const [publishImmediately, setPublishImmediately] = useState(false);
 
   useEffect(() => {
@@ -128,7 +128,7 @@ export default function NewJobPage() {
           location: formData.location,
           job_type: formData.job_type,
           description: formData.description,
-          category: formData.category,
+          department: formData.department,
           organization_id: organization.id,
           status: publishImmediately ? 'published' : 'draft',
           published_at: publishImmediately ? new Date().toISOString() : null
@@ -140,8 +140,8 @@ export default function NewJobPage() {
       }
 
       toast("Job Created", {
-        description: publishImmediately 
-          ? "Your job listing has been published and is now live." 
+        description: publishImmediately
+          ? "Your job listing has been published and is now live."
           : "Your job listing has been created as a draft.",
       });
 
@@ -239,11 +239,11 @@ export default function NewJobPage() {
               </div>
 
               <div className="grid gap-2">
-                <Label htmlFor="category">Category/Department</Label>
+                <Label htmlFor="department">Department</Label>
                 <Input
-                  id="category"
-                  name="category"
-                  value={formData.category}
+                  id="department"
+                  name="department"
+                  value={formData.department}
                   onChange={handleChange}
                   placeholder="e.g. Engineering, Marketing, Sales"
                 />
@@ -314,7 +314,7 @@ export default function NewJobPage() {
               Cancel
             </Button>
           </div>
-      </form>
+        </form>
       </div>
     </div>
   );

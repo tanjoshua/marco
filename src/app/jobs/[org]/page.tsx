@@ -50,7 +50,7 @@ export default async function JobsPage({ params }: JobsPageProps) {
                                         <p className="mb-4">{job.description}</p>
                                         <div>
                                             <h4 className="text-sm font-semibold mb-2">Type: <span className="font-normal">{job.job_type}</span></h4>
-                                            {job.category && <div className="text-sm mb-2">Category: {job.category}</div>}
+                                            {job.department && <div className="text-sm mb-2">Department: {job.department}</div>}
                                         </div>
                                     </CardContent>
                                     <CardFooter>

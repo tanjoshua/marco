@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Job, Organization } from "@/lib/types/database";
+import { useRouter } from "next/navigation";
 
 // UI Components
 import { Button } from "@/components/ui/button";
@@ -37,6 +38,7 @@ export default function JobsPage() {
     const [jobs, setJobs] = useState<Job[]>([]);
     const [organization, setOrganization] = useState<Organization | null>(null);
     const [loading, setLoading] = useState(true);
+    const router = useRouter();
 
     useEffect(() => {
         async function fetchData() {
@@ -108,8 +110,9 @@ export default function JobsPage() {
         }
     };
 
-    const formatDate = (dateString: string) => {
-        return new Date(dateString).toLocaleDateString();
+    const formatDateTime = (dateString: string) => {
+        const date = new Date(dateString);
+        return date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     };
 
     const handlePublishJob = async (jobId: string) => {
@@ -232,6 +235,9 @@ export default function JobsPage() {
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>Title</TableHead>
+                                    <TableHead>Location</TableHead>
+                                    <TableHead>Job Type</TableHead>
+                                    <TableHead>Department</TableHead>
                                     <TableHead>Status</TableHead>
                                     <TableHead>Created</TableHead>
                                     <TableHead>Published</TableHead>
@@ -240,12 +246,15 @@ export default function JobsPage() {
                             </TableHeader>
                             <TableBody>
                                 {jobs.map((job) => (
-                                    <TableRow key={job.id}>
+                                    <TableRow key={job.id} onClick={() => router.push(`/dashboard/jobs/${job.id}`)} className="cursor-pointer hover:bg-muted/50">
                                         <TableCell className="font-medium">{job.title}</TableCell>
+                                        <TableCell>{job.location || "—"}</TableCell>
+                                        <TableCell>{job.job_type.charAt(0).toUpperCase() + job.job_type.slice(1)}</TableCell>
+                                        <TableCell>{job.department || "—"}</TableCell>
                                         <TableCell>{getStatusBadge(job.status)}</TableCell>
-                                        <TableCell>{formatDate(job.created_at)}</TableCell>
+                                        <TableCell>{formatDateTime(job.created_at)}</TableCell>
                                         <TableCell>
-                                            {job.published_at ? formatDate(job.published_at) : "—"}
+                                            {job.published_at ? formatDateTime(job.published_at) : "—"}
                                         </TableCell>
                                         <TableCell>
                                             <DropdownMenu>
