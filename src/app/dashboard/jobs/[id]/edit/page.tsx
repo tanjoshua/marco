@@ -35,8 +35,6 @@ const jobTypes = [
     "Part time",
     "Contract",
     "Internship",
-    "Temporary",
-    "Remote",
 ];
 
 export default function EditJobPage({ params }: { params: { id: string } }) {
