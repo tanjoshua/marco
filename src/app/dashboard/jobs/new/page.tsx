@@ -31,12 +31,12 @@ import Link from "next/link";
 import { toast } from "sonner";
 
 const jobTypes = [
-  "full-time",
-  "part-time",
-  "contract",
-  "internship",
-  "temporary",
-  "remote",
+  "Full time",
+  "Part time",
+  "Contract",
+  "Internship",
+  "Temporary",
+  "Remote",
 ];
 
 export default function NewJobPage() {
@@ -51,7 +51,7 @@ export default function NewJobPage() {
   const [formData, setFormData] = useState({
     title: "",
     location: "",
-    job_type: "full-time",
+    job_type: "Full time",
     description: "",
     department: "",
   });
@@ -277,7 +277,7 @@ export default function NewJobPage() {
                     <SelectContent>
                       {jobTypes.map((type) => (
                         <SelectItem key={type} value={type}>
-                          {type.charAt(0).toUpperCase() + type.slice(1)}
+                          {type}
                         </SelectItem>
                       ))}
                     </SelectContent>

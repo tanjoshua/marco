@@ -149,7 +149,7 @@ export default function JobDetailClient({ job: initialJob, organization, applica
                         )}
                         <p className="text-sm text-gray-500 flex items-center">
                             <Briefcase className="h-3 w-3 mr-1" />
-                            {job.job_type.charAt(0).toUpperCase() + job.job_type.slice(1)}
+                            {job.job_type}
                         </p>
                     </div>
                 </div>
@@ -250,7 +250,7 @@ export default function JobDetailClient({ job: initialJob, organization, applica
                                     <div>
                                         <p className="text-sm font-medium">Job Type</p>
                                         <p className="text-sm text-gray-500">
-                                            {job.job_type.charAt(0).toUpperCase() + job.job_type.slice(1)}
+                                            {job.job_type}
                                         </p>
                                     </div>
                                 </div>

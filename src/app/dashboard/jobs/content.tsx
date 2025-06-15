@@ -187,7 +187,7 @@ export function JobsClient({ initialJobs, organization }: JobsClientProps) {
                                     <TableRow key={job.id} onClick={() => router.push(`/dashboard/jobs/${job.id}`)} className="cursor-pointer hover:bg-muted/50">
                                         <TableCell className="font-medium">{job.title}</TableCell>
                                         <TableCell>{job.location || "—"}</TableCell>
-                                        <TableCell>{job.job_type.charAt(0).toUpperCase() + job.job_type.slice(1)}</TableCell>
+                                        <TableCell>{job.job_type}</TableCell>
                                         <TableCell>{job.department || "—"}</TableCell>
                                         <TableCell>{getStatusBadge(job.status)}</TableCell>
                                         <TableCell>{formatDateTime(job.created_at)}</TableCell>

@@ -31,12 +31,12 @@ import { toast } from "sonner";
 import { ArrowLeft, Loader2 } from "lucide-react";
 
 const jobTypes = [
-    "full-time",
-    "part-time",
-    "contract",
-    "internship",
-    "temporary",
-    "remote",
+    "Full time",
+    "Part time",
+    "Contract",
+    "Internship",
+    "Temporary",
+    "Remote",
 ];
 
 export default function EditJobPage({ params }: { params: { id: string } }) {
@@ -49,7 +49,7 @@ export default function EditJobPage({ params }: { params: { id: string } }) {
     const [formData, setFormData] = useState({
         title: "",
         location: "",
-        job_type: "full-time",
+        job_type: "Full time",
         salary_range: "",
         description: "",
         requirements: "",
@@ -81,7 +81,7 @@ export default function EditJobPage({ params }: { params: { id: string } }) {
                 setFormData({
                     title: data.title || "",
                     location: data.location || "",
-                    job_type: data.job_type || "full-time",
+                    job_type: data.job_type || "Full time",
                     salary_range: data.salary_range || "",
                     description: data.description || "",
                     requirements: data.requirements || "",
@@ -234,7 +234,7 @@ export default function EditJobPage({ params }: { params: { id: string } }) {
                                         <SelectContent>
                                             {jobTypes.map((type) => (
                                                 <SelectItem key={type} value={type}>
-                                                    {type.charAt(0).toUpperCase() + type.slice(1)}
+                                                    {type}
                                                 </SelectItem>
                                             ))}
                                         </SelectContent>
