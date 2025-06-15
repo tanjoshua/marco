@@ -1,10 +1,9 @@
 "use client"
 
 import { useState, useMemo } from "react"
-import { Card, CardHeader, CardTitle } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
-import { Building2, Clock, MapPin, X } from "lucide-react"
+import { X } from "lucide-react"
 import Link from "next/link"
 import { Job } from "@/lib/types/database"
 
