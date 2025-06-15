@@ -1,8 +1,7 @@
 import { getOrganizationJobs } from "@/lib/services/job-service"
 
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge, Building2, CalendarIcon, Clock, MapPin, MapPinIcon } from "lucide-react"
+import { Card, CardHeader, CardTitle } from "@/components/ui/card"
+import { Building2, Clock, MapPin } from "lucide-react"
 import Link from "next/link"
 
 interface JobsPageProps {
