@@ -53,5 +53,6 @@ export type Document = {
   application_id: string;
   file_name: string;
   file_url: string;
+  document_type: string;
   created_at: string;
 };

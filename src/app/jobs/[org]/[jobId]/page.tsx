@@ -9,7 +9,7 @@ interface JobPageProps {
 }
 
 export default async function JobPage({ params }: JobPageProps) {
-    const { org, jobId } = params
+    const { org, jobId } = await params
     const job = await getJob(jobId)
 
     if (!job) {
