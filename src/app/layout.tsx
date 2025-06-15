@@ -8,7 +8,7 @@ import { Toaster } from "@/components/ui/sonner"
 const inter = Inter({ subsets: ["latin"] })
 
 export const metadata: Metadata = {
-  title: "Marco Recruit - AI-Powered Recruitment Platform",
+  title: "Marco - AI-Powered Recruitment Platform",
   description:
     "Hire top talent 75% faster with AI-powered screening, predictive analytics, and automated workflows. Trusted by 500+ companies.",
 }

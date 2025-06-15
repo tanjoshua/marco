@@ -18,7 +18,7 @@ export default function Landing() {
               <div className="w-8 h-8 bg-primary dark:bg-primary-foreground rounded-lg flex items-center justify-center">
                 <Target className="h-5 w-5 text-primary-foreground dark:text-primary" />
               </div>
-              <span className="font-bold text-xl">Marco Recruit</span>
+              <span className="font-bold text-xl">Marco</span>
             </Link>
             <nav className="hidden md:flex gap-8">
               <Link
@@ -66,7 +66,7 @@ export default function Landing() {
               <span className="block">Recruitment Platform</span>
             </h1>
             <p className="text-xl text-muted-foreground mb-8 max-w-2xl mx-auto leading-relaxed">
-              Marco Recruit uses AI to screen candidates, analyze applications, and streamline your hiring process.
+              Marco uses AI to screen candidates, analyze applications, and streamline your hiring process.
               Built for modern teams who want to hire more efficiently.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center mb-12">
@@ -384,10 +384,10 @@ export default function Landing() {
               <div className="w-8 h-8 bg-primary dark:bg-primary-foreground rounded-lg flex items-center justify-center">
                 <Target className="h-5 w-5 text-primary-foreground dark:text-primary" />
               </div>
-              <span className="font-bold text-xl">Marco Recruit</span>
+              <span className="font-bold text-xl">Marco </span>
             </div>
 
-            <p className="text-sm text-muted-foreground">&copy; 2024 Marco Recruit. All rights reserved.</p>
+            <p className="text-sm text-muted-foreground">&copy; 2024 Marco. All rights reserved.</p>
           </div>
         </div>
       </footer>

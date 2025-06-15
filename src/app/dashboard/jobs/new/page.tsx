@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { Organization } from "@/lib/types/database";
+import { Organization, OrganizationLocation, OrganizationDepartment } from "@/lib/types/database";
 
 // UI Components
 import { Button } from "@/components/ui/button";
@@ -26,7 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Loader2, ArrowLeft } from "lucide-react";
+import { Loader2, ArrowLeft, AlertCircle } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
 
@@ -44,6 +44,8 @@ export default function NewJobPage() {
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [organization, setOrganization] = useState<Organization | null>(null);
+  const [locations, setLocations] = useState<OrganizationLocation[]>([]);
+  const [departments, setDepartments] = useState<OrganizationDepartment[]>([]);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -92,6 +94,23 @@ export default function NewJobPage() {
 
         if (orgData) {
           setOrganization(orgData);
+
+          // Fetch locations and departments
+          const [locationsResult, departmentsResult] = await Promise.all([
+            supabase
+              .from('organization_locations')
+              .select('*')
+              .eq('organization_id', orgData.id)
+              .order('name'),
+            supabase
+              .from('organization_departments')
+              .select('*')
+              .eq('organization_id', orgData.id)
+              .order('name')
+          ]);
+
+          if (locationsResult.data) setLocations(locationsResult.data);
+          if (departmentsResult.data) setDepartments(departmentsResult.data);
         }
       } catch (error) {
         console.error("Error fetching data:", error);
@@ -112,6 +131,14 @@ export default function NewJobPage() {
     setFormData((prev) => ({ ...prev, job_type: value }));
   };
 
+  const handleLocationChange = (value: string) => {
+    setFormData((prev) => ({ ...prev, location: value }));
+  };
+
+  const handleDepartmentChange = (value: string) => {
+    setFormData((prev) => ({ ...prev, department: value }));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!organization) return;
@@ -125,10 +152,10 @@ export default function NewJobPage() {
         .from('jobs')
         .insert([{
           title: formData.title,
-          location: formData.location,
+          location: formData.location || null,
           job_type: formData.job_type,
           description: formData.description,
-          department: formData.department,
+          department: formData.department || null,
           organization_id: organization.id,
           status: publishImmediately ? 'published' : 'draft',
           published_at: publishImmediately ? new Date().toISOString() : null
@@ -210,13 +237,33 @@ export default function NewJobPage() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="grid gap-2">
                   <Label htmlFor="location">Location</Label>
-                  <Input
-                    id="location"
-                    name="location"
-                    value={formData.location}
-                    onChange={handleChange}
-                    placeholder="e.g. New York, NY or Remote"
-                  />
+                  {locations.length > 0 ? (
+                    <Select
+                      value={formData.location}
+                      onValueChange={handleLocationChange}
+                    >
+                      <SelectTrigger id="location">
+                        <SelectValue placeholder="Select a location" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {locations.map((location) => (
+                          <SelectItem key={location.id} value={location.name}>
+                            {location.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <div className="flex items-center gap-2 p-2 border rounded-md bg-muted/50">
+                      <AlertCircle className="h-4 w-4 text-muted-foreground" />
+                      <span className="text-sm text-muted-foreground">
+                        No locations configured.{" "}
+                        <Link href="/dashboard/organization" className="underline hover:no-underline">
+                          Add locations
+                        </Link>
+                      </span>
+                    </div>
+                  )}
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="job_type">Job Type</Label>
@@ -240,13 +287,33 @@ export default function NewJobPage() {
 
               <div className="grid gap-2">
                 <Label htmlFor="department">Department</Label>
-                <Input
-                  id="department"
-                  name="department"
-                  value={formData.department}
-                  onChange={handleChange}
-                  placeholder="e.g. Engineering, Marketing, Sales"
-                />
+                {departments.length > 0 ? (
+                  <Select
+                    value={formData.department}
+                    onValueChange={handleDepartmentChange}
+                  >
+                    <SelectTrigger id="department">
+                      <SelectValue placeholder="Select a department" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {departments.map((department) => (
+                        <SelectItem key={department.id} value={department.name}>
+                          {department.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <div className="flex items-center gap-2 p-2 border rounded-md bg-muted/50">
+                    <AlertCircle className="h-4 w-4 text-muted-foreground" />
+                    <span className="text-sm text-muted-foreground">
+                      No departments configured.{" "}
+                      <Link href="/dashboard/organization" className="underline hover:no-underline">
+                        Add departments
+                      </Link>
+                    </span>
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>

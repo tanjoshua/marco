@@ -12,6 +12,20 @@ export type UsersOrganization = {
   created_at: string;
 };
 
+export type OrganizationLocation = {
+  id: string;
+  organization_id: string;
+  name: string;
+  created_at: string;
+};
+
+export type OrganizationDepartment = {
+  id: string;
+  organization_id: string;
+  name: string;
+  created_at: string;
+};
+
 export type Job = {
   id: string;
   organization_id: string;
