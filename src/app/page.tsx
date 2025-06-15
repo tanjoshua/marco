@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge"
 import { ThemeToggle } from "@/components/theme-toggle"
 import Link from "next/link"
-import { Target, Clock, Users, Shield, Zap, CheckCircle, ArrowRight, BarChart3, Rocket, Search } from "lucide-react"
+import { Target, Clock, Users, Shield, Zap, CheckCircle, BarChart3, Rocket, Search } from "lucide-react"
 import { WaitlistForm } from "@/components/waitlist-form"
 import { Toaster } from "sonner"
 import { InteractiveHoverButton } from "@/components/magicui/interactive-hover-button"
