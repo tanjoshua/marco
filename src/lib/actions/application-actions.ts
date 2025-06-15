@@ -81,7 +81,7 @@ export async function submitApplication(formData: FormData) {
                 const timestamp = Date.now();
                 const fileExtension = resumeFile.name.split('.').pop();
                 const fileName = `${documentType}_${timestamp}.${fileExtension}`;
-                const orgSlug = (job.organizations as any)?.slug;
+                const orgSlug = (job.organizations as unknown as { slug: string } | null)?.slug;
                 const filePath = `${orgSlug}/jobs/${job_id}/applications/${timestamp}/${fileName}`;
 
                 // Upload file to Supabase storage
@@ -100,12 +100,8 @@ export async function submitApplication(formData: FormData) {
                     };
                 }
 
-                // Get public URL
-                const { data: urlData } = supabase.storage
-                    .from('documents')
-                    .getPublicUrl(uploadData.path);
-
-                uploadedFileUrl = urlData.publicUrl;
+                // Store the bucket path instead of the full URL
+                uploadedFileUrl = uploadData.path;
             } catch (error) {
                 console.error('Error uploading document:', error);
                 return {
@@ -142,7 +138,7 @@ export async function submitApplication(formData: FormData) {
                 .insert({
                     application_id: application.id,
                     file_name: resumeFile!.name,
-                    file_url: uploadedFileUrl,
+                    file_path: uploadedFileUrl,
                     document_type: documentType
                 });
 

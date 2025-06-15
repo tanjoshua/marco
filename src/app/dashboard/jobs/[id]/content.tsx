@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Job, Application, Organization } from "@/lib/types/database";
@@ -33,7 +32,7 @@ import {
 } from "@/components/ui/table";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
-import { ArrowLeft, PenLine, Globe, Briefcase, Building, Users, ExternalLink } from 'lucide-react';
+import { ArrowLeft, PenLine, Globe, Briefcase, Building, Users } from 'lucide-react';
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
 interface JobDetailClientProps {
@@ -43,9 +42,8 @@ interface JobDetailClientProps {
 }
 
 export default function JobDetailClient({ job: initialJob, organization, applications: initialApplications }: JobDetailClientProps) {
-    const router = useRouter();
     const [job, setJob] = useState<Job>(initialJob);
-    const [applications, setApplications] = useState<Application[]>(initialApplications);
+    const [applications] = useState<Application[]>(initialApplications);
 
     const handlePublishJob = async () => {
         try {

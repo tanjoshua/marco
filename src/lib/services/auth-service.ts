@@ -29,7 +29,7 @@ export async function getUserData(): Promise<UserData | null> {
 
         return {
             email: user.email || 'Unknown',
-            organizationName: userOrgData?.organizations ? (userOrgData.organizations as any).name : null,
+            organizationName: userOrgData?.organizations ? (userOrgData.organizations as unknown as { name: string }).name : null,
             userId: user.id
         };
     } catch (error) {
@@ -78,7 +78,7 @@ export async function getUserOrganization() {
             .eq('user_id', user.id)
             .single();
 
-        return userOrgData?.organizations ? userOrgData.organizations as any : null;
+        return userOrgData?.organizations ? userOrgData.organizations as unknown : null;
     } catch (error) {
         console.error("Error fetching user organization:", error);
         return null;

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { Application, Job, Document } from "@/lib/types/database";
@@ -38,7 +37,6 @@ export default function ApplicationDetailClient({
     job,
     documents
 }: ApplicationDetailClientProps) {
-    const router = useRouter();
     const [application, setApplication] = useState(initialApplication);
     const [updating, setUpdating] = useState(false);
 
@@ -103,19 +101,53 @@ export default function ApplicationDetailClient({
 
     return (
         <div className="space-y-6">
-            <div className="flex items-center justify-between">
-                <div className="flex items-center">
-                    <Link href={`/dashboard/jobs/${job.id}`} className="mr-4">
-                        <Button variant="ghost" size="sm">
-                            <ArrowLeft className="h-4 w-4 mr-2" />
-                            Back to Job
-                        </Button>
-                    </Link>
-                    <h1 className="text-2xl font-bold tracking-tight">
-                        Application for {job.title}
-                    </h1>
-                </div>
+            {/* Back to Job Button */}
+            <div>
+                <Link href={`/dashboard/jobs/${job.id}`}>
+                    <Button variant="ghost" size="sm">
+                        <ArrowLeft className="h-4 w-4 mr-2" />
+                        Back to Job
+                    </Button>
+                </Link>
             </div>
+
+            {/* Page Title */}
+            <div>
+                <h1 className="text-2xl font-bold tracking-tight">
+                    Application for {job.title}
+                </h1>
+            </div>
+
+            {/* About This Position - at the top */}
+            <Card>
+                <CardHeader>
+                    <CardTitle>About This Position</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <div className="grid grid-cols-2 gap-4 text-sm">
+                        <div className="flex justify-between">
+                            <span className="text-gray-500">Title:</span>
+                            <span className="font-medium">{job.title}</span>
+                        </div>
+                        <div className="flex justify-between">
+                            <span className="text-gray-500">Type:</span>
+                            <span className="font-medium">{job.job_type}</span>
+                        </div>
+                        {job.location && (
+                            <div className="flex justify-between">
+                                <span className="text-gray-500">Location:</span>
+                                <span className="font-medium">{job.location}</span>
+                            </div>
+                        )}
+                        {job.department && (
+                            <div className="flex justify-between">
+                                <span className="text-gray-500">Department:</span>
+                                <span className="font-medium">{job.department}</span>
+                            </div>
+                        )}
+                    </div>
+                </CardContent>
+            </Card>
 
             <div className="grid gap-6 lg:grid-cols-2">
                 {/* Applicant Details */}
@@ -166,18 +198,43 @@ export default function ApplicationDetailClient({
                                                 <Button
                                                     variant="ghost"
                                                     size="sm"
-                                                    onClick={() => window.open(doc.file_url, '_blank')}
+                                                    onClick={() => {
+                                                        // Generate public URL from bucket path
+                                                        const supabase = createClient();
+                                                        const { data } = supabase.storage
+                                                            .from('documents')
+                                                            .getPublicUrl(doc.file_path);
+                                                        window.open(data.publicUrl, '_blank');
+                                                    }}
                                                 >
                                                     <ExternalLink className="h-4 w-4" />
                                                 </Button>
                                                 <Button
                                                     variant="ghost"
                                                     size="sm"
-                                                    onClick={() => {
-                                                        const link = document.createElement('a');
-                                                        link.href = doc.file_url;
-                                                        link.download = doc.file_name;
-                                                        link.click();
+                                                    onClick={async () => {
+                                                        try {
+                                                            // Download using Supabase storage method
+                                                            const supabase = createClient();
+                                                            const { data, error } = await supabase.storage
+                                                                .from('documents')
+                                                                .download(doc.file_path);
+
+                                                            if (error) throw error;
+                                                            if (!data) throw new Error('No data received');
+
+                                                            const url = URL.createObjectURL(data);
+                                                            const link = document.createElement('a');
+                                                            link.href = url;
+                                                            link.download = doc.file_name;
+                                                            link.click();
+                                                            URL.revokeObjectURL(url);
+                                                        } catch (error) {
+                                                            console.error('Download error:', error);
+                                                            toast("Download failed", {
+                                                                description: "Could not download the file"
+                                                            });
+                                                        }
                                                     }}
                                                 >
                                                     <Download className="h-4 w-4" />
@@ -274,29 +331,6 @@ export default function ApplicationDetailClient({
                                     <XCircle className="h-4 w-4 mr-2" />
                                     Reject Applicant
                                 </Button>
-                            </div>
-                        </div>
-
-                        <Separator />
-
-                        {/* Notes & Info */}
-                        <div className="space-y-2">
-                            <h3 className="text-sm font-medium">About This Position</h3>
-                            <div className="text-sm">
-                                <div className="flex justify-between mb-1">
-                                    <span className="text-gray-500">Job Title:</span>
-                                    <span>{job.title}</span>
-                                </div>
-                                <div className="flex justify-between mb-1">
-                                    <span className="text-gray-500">Type:</span>
-                                    <span>{job.job_type}</span>
-                                </div>
-                                {job.location && (
-                                    <div className="flex justify-between mb-1">
-                                        <span className="text-gray-500">Location:</span>
-                                        <span>{job.location}</span>
-                                    </div>
-                                )}
                             </div>
                         </div>
                     </CardContent>

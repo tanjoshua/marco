@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { useState } from "react";
+import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as z from "zod";
 import Link from "next/link";
@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Skeleton } from "@/components/ui/skeleton";
 
 // Import Supabase client
 import { createClient } from "@/lib/supabase/client";
@@ -22,12 +23,12 @@ const loginSchema = z.object({
     password: z.string().min(6, { message: "Password must be at least 6 characters" }),
 });
 
-export default function LoginPage() {
+function LoginForm() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const [error, setError] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(false);
-    
+
     // Check for error message in URL (e.g., from failed auth)
     const errorMessage = searchParams.get('error');
     if (errorMessage && !error) {
@@ -147,5 +148,41 @@ export default function LoginPage() {
                 </CardFooter>
             </Card>
         </div>
+    );
+}
+
+function LoginSkeleton() {
+    return (
+        <div className="flex justify-center items-center min-h-screen p-4">
+            <Card className="w-full max-w-md">
+                <CardHeader className="space-y-2">
+                    <Skeleton className="h-8 w-20 mx-auto" />
+                    <Skeleton className="h-6 w-16 mx-auto" />
+                    <Skeleton className="h-4 w-3/4 mx-auto" />
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <div className="space-y-2">
+                        <Skeleton className="h-4 w-12" />
+                        <Skeleton className="h-10 w-full" />
+                    </div>
+                    <div className="space-y-2">
+                        <Skeleton className="h-4 w-16" />
+                        <Skeleton className="h-10 w-full" />
+                    </div>
+                    <Skeleton className="h-10 w-full" />
+                </CardContent>
+                <CardFooter>
+                    <Skeleton className="h-4 w-3/4 mx-auto" />
+                </CardFooter>
+            </Card>
+        </div>
+    );
+}
+
+export default function LoginPage() {
+    return (
+        <Suspense fallback={<LoginSkeleton />}>
+            <LoginForm />
+        </Suspense>
     );
 }

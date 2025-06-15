@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { Organization } from "@/lib/types/database";
 import { Building2, MapPin, Users } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 interface OrganizationTabsProps {

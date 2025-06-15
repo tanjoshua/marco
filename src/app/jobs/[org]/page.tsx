@@ -6,7 +6,7 @@ import { CalendarIcon, MapPinIcon } from "lucide-react"
 import Link from "next/link"
 
 interface JobsPageProps {
-    params: { org: string }
+    params: Promise<{ org: string }>
 }
 
 export default async function JobsPage({ params }: JobsPageProps) {

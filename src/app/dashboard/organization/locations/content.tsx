@@ -48,9 +48,9 @@ export default function LocationsContent({
             toast("Location Added", {
                 description: `"${data.name}" has been added to your locations.`,
             });
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error("Error adding location:", error);
-            if (error.code === '23505') {
+            if (error && typeof error === 'object' && 'code' in error && error.code === '23505') {
                 toast.error("Error", {
                     description: "This location already exists.",
                 });

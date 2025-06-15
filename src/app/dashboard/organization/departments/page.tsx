@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { OrganizationDepartment } from "@/lib/types/database";
 import DepartmentsContent from "./content";
 import OrganizationTabs from "../tabs";
 

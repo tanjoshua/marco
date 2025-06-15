@@ -1,9 +1,9 @@
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { getJobWithOrganization, getJobApplications } from "@/lib/services/job-service";
 import JobDetailClient from "./content";
 
 interface JobDetailPageProps {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }
 
 export default async function JobDetailPage({ params }: JobDetailPageProps) {

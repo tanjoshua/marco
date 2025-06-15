@@ -5,7 +5,7 @@ import Link from "next/link"
 import { ApplicationForm } from "./components/application-form"
 
 interface JobPageProps {
-    params: { org: string; jobId: string }
+    params: Promise<{ org: string; jobId: string }>
 }
 
 export default async function JobPage({ params }: JobPageProps) {

@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { Application, Job, Document } from "@/lib/types/database";
 import ApplicationDetailClient from "./client";
 
 interface ApplicationDetailPageProps {

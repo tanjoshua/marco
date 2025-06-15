@@ -52,7 +52,7 @@ export type Document = {
   id: string;
   application_id: string;
   file_name: string;
-  file_url: string;
+  file_path: string;
   document_type: string;
   created_at: string;
 };

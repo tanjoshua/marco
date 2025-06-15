@@ -48,9 +48,9 @@ export default function DepartmentsContent({
             toast("Department Added", {
                 description: `"${data.name}" has been added to your departments.`,
             });
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error("Error adding department:", error);
-            if (error.code === '23505') {
+            if (error && typeof error === 'object' && 'code' in error && error.code === '23505') {
                 toast.error("Error", {
                     description: "This department already exists.",
                 });

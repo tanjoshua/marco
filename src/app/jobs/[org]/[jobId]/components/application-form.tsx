@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -22,7 +21,6 @@ type FormData = {
 }
 
 export function ApplicationForm({ job }: ApplicationFormProps) {
-    const router = useRouter()
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [selectedFile, setSelectedFile] = useState<File | null>(null)
     const [fileError, setFileError] = useState<string | null>(null)
@@ -100,7 +98,6 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
             }
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : "An error occurred"
-            console.error("Error submitting application:", error)
             toast.error("Submission failed", {
                 description: errorMessage
             })

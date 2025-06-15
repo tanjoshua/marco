@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { Job } from "@/lib/types/database";
 import EditJobClient from "./client";
 
 interface EditJobPageProps {

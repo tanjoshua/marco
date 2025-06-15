@@ -17,7 +17,6 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
     SidebarRail,
-    SidebarSeparator,
 } from "@/components/ui/sidebar";
 
 // Icons
