@@ -6,6 +6,8 @@ import { Badge } from "@/components/ui/badge"
 import { ThemeToggle } from "@/components/theme-toggle"
 import Link from "next/link"
 import { Target, Clock, Users, Shield, Zap, CheckCircle, ArrowRight, BarChart3, Rocket, Search } from "lucide-react"
+import { WaitlistForm } from "@/components/waitlist-form"
+import { Toaster } from "sonner"
 
 export default function Landing() {
   return (
@@ -34,10 +36,10 @@ export default function Landing() {
                 Pricing
               </Link>
               <Link
-                href="#demo"
+                href="#waitlist"
                 className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
               >
-                Demo
+                Waitlist
               </Link>
             </nav>
           </div>
@@ -47,7 +49,7 @@ export default function Landing() {
               <Link href="/login">Sign In</Link>
             </Button>
             <Button asChild className="bg-primary hover:bg-primary/90 dark:bg-primary-foreground dark:hover:bg-primary-foreground/90 dark:text-primary">
-              <Link href="#demo">Get Early Access</Link>
+              <Link href="#waitlist">Join Waitlist</Link>
             </Button>
           </div>
         </div>
@@ -59,7 +61,7 @@ export default function Landing() {
           <div className="text-center max-w-4xl mx-auto">
             <Badge variant="outline" className="mb-6 px-4 py-2">
               <Rocket className="h-4 w-4 mr-2" />
-              Now in Early Access
+              Coming Soon
             </Badge>
             <h1 className="text-4xl sm:text-6xl font-bold tracking-tight mb-6">
               AI-Powered
@@ -75,8 +77,8 @@ export default function Landing() {
                 className="text-lg px-8 py-6 bg-primary hover:bg-primary/90 dark:bg-primary-foreground dark:hover:bg-primary-foreground/90 dark:text-primary"
                 asChild
               >
-                <Link href="#demo">
-                  Get Early Access
+                <Link href="#waitlist">
+                  Join Waitlist
                   <ArrowRight className="ml-2 h-5 w-5" />
                 </Link>
               </Button>
@@ -233,9 +235,9 @@ export default function Landing() {
       <section id="pricing" className="py-20 bg-gray-50 dark:bg-gray-900/20">
         <div className="container px-4 max-w-7xl mx-auto">
           <div className="text-center mb-16">
-            <h2 className="text-3xl sm:text-4xl font-bold mb-4">Early Access Pricing</h2>
+            <h2 className="text-3xl sm:text-4xl font-bold mb-4">Pricing</h2>
             <p className="text-xl text-muted-foreground">
-              Special pricing for early adopters. No long-term contracts required.
+              Simple, transparent pricing. No long-term contracts required.
             </p>
           </div>
 
@@ -319,23 +321,14 @@ export default function Landing() {
       </section>
 
       {/* CTA Section */}
-      <section id="demo" className="py-20 bg-primary dark:bg-primary-foreground">
+      <section id="waitlist" className="py-20 bg-primary dark:bg-primary-foreground">
         <div className="container px-4 max-w-7xl mx-auto">
           <div className="text-center text-primary-foreground dark:text-primary">
-            <h2 className="text-3xl sm:text-4xl font-bold mb-4">Ready to Get Started?</h2>
+            <h2 className="text-3xl sm:text-4xl font-bold mb-4">Join the Waitlist</h2>
             <p className="text-xl mb-8 opacity-90 max-w-2xl mx-auto">
-              Join our early access program and help shape the future of AI-powered recruitment.
+              Be the first to know when Marco launches and get exclusive early access.
             </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Button
-                size="lg"
-                className="bg-primary-foreground text-primary hover:bg-primary-foreground/90 dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90 text-lg px-8 py-6"
-              >
-                Get Early Access
-                <ArrowRight className="ml-2 h-5 w-5" />
-              </Button>
-            </div>
-            <p className="text-sm mt-4 opacity-75">No credit card required • Cancel anytime • Setup in minutes</p>
+            <WaitlistForm />
           </div>
         </div>
       </section>
@@ -355,6 +348,7 @@ export default function Landing() {
           </div>
         </div>
       </footer>
+      <Toaster />
     </div>
   )
 }
