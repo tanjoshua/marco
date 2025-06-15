@@ -87,7 +87,7 @@ export function JobListings({ jobs, orgSlug }: JobListingsProps) {
             {/* Filters */}
             <div className="mb-8">
                 <div className="mb-3">
-                    <span className="text-sm font-medium text-gray-700">Filters:</span>
+                    <span className="text-sm font-medium text-foreground">Filters:</span>
                 </div>
                 <div className="flex flex-wrap gap-4 items-center">
                     <Select value={selectedDepartment} onValueChange={setSelectedDepartment}>
@@ -162,7 +162,7 @@ export function JobListings({ jobs, orgSlug }: JobListingsProps) {
                 ) : (
                     Object.entries(jobsByDepartment).map(([department, departmentJobs]) => (
                         <div key={department} className="space-y-4">
-                            <h3 className="text-lg font-semibold text-gray-800 border-b border-gray-200 pb-2">
+                            <h3 className="text-lg font-semibold text-foreground border-b border-border pb-2">
                                 {department}
                             </h3>
                             <div className="space-y-3">
@@ -175,11 +175,11 @@ export function JobListings({ jobs, orgSlug }: JobListingsProps) {
 
                                     return (
                                         <Link key={job.id} href={`/jobs/${orgSlug}/${job.id}`}>
-                                            <div className="hover:bg-gray-50 transition-all duration-200 px-4 py-3 cursor-pointer">
-                                                <h4 className="text-lg font-medium text-gray-900 mb-1">
+                                            <div className="hover:bg-accent transition-all duration-200 px-4 py-3 cursor-pointer">
+                                                <h4 className="text-lg font-medium text-foreground mb-1">
                                                     {job.title}
                                                 </h4>
-                                                <div className="text-sm text-gray-600 mb-2">
+                                                <div className="text-sm text-muted-foreground mb-2">
                                                     {details.join(' • ')}
                                                 </div>
                                             </div>

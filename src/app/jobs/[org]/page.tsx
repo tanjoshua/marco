@@ -28,7 +28,7 @@ export default async function JobsPage({ params }: JobsPageProps) {
 
     return (
         <div className="min-h-screen bg-background flex flex-col">
-            <header className="bg-white border-b shadow-sm">
+            <header className="bg-background border-b shadow-sm">
                 <div className="container px-4 py-6">
                     <div className="max-w-3xl mx-auto">
                         <h1 className="text-3xl font-bold">{organization.name}</h1>

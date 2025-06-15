@@ -17,8 +17,8 @@ export default function Landing() {
         <div className="container flex h-16 items-center justify-between px-4 max-w-7xl mx-auto">
           <div className="flex items-center gap-8">
             <Link href="/" className="flex items-center gap-2">
-              <div className="w-8 h-8 bg-primary dark:bg-primary-foreground rounded-lg flex items-center justify-center">
-                <Target className="h-5 w-5 text-primary-foreground dark:text-primary" />
+              <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
+                <Target className="h-5 w-5 text-primary-foreground" />
               </div>
               <span className="font-bold text-xl">Marco</span>
             </Link>
@@ -48,7 +48,7 @@ export default function Landing() {
             <Button variant="ghost" asChild className="hidden sm:flex">
               <Link href="/login">Sign In</Link>
             </Button>
-            <Button asChild className="bg-primary hover:bg-primary/90 dark:bg-primary-foreground dark:hover:bg-primary-foreground/90 dark:text-primary">
+            <Button asChild>
               <Link href="#waitlist">Join Waitlist</Link>
             </Button>
           </div>
@@ -74,7 +74,7 @@ export default function Landing() {
             <div className="flex flex-col sm:flex-row gap-4 justify-center mb-12">
               <Button
                 size="lg"
-                className="text-lg px-8 py-6 bg-primary hover:bg-primary/90 dark:bg-primary-foreground dark:hover:bg-primary-foreground/90 dark:text-primary"
+                className="text-lg px-8 py-6"
                 asChild
               >
                 <Link href="#waitlist">
@@ -199,8 +199,8 @@ export default function Landing() {
 
           <div className="grid md:grid-cols-3 gap-8 max-w-4xl mx-auto">
             <div className="text-center">
-              <div className="w-16 h-16 bg-primary dark:bg-primary-foreground rounded-full flex items-center justify-center mx-auto mb-4">
-                <span className="text-2xl font-bold text-primary-foreground dark:text-primary">1</span>
+              <div className="w-16 h-16 bg-primary rounded-full flex items-center justify-center mx-auto mb-4">
+                <span className="text-2xl font-bold text-primary-foreground">1</span>
               </div>
               <h3 className="text-xl font-semibold mb-2">Create Job Posting</h3>
               <p className="text-muted-foreground">
@@ -209,8 +209,8 @@ export default function Landing() {
             </div>
 
             <div className="text-center">
-              <div className="w-16 h-16 bg-primary dark:bg-primary-foreground rounded-full flex items-center justify-center mx-auto mb-4">
-                <span className="text-2xl font-bold text-primary-foreground dark:text-primary">2</span>
+              <div className="w-16 h-16 bg-primary rounded-full flex items-center justify-center mx-auto mb-4">
+                <span className="text-2xl font-bold text-primary-foreground">2</span>
               </div>
               <h3 className="text-xl font-semibold mb-2">AI Screens Applications</h3>
               <p className="text-muted-foreground">
@@ -219,8 +219,8 @@ export default function Landing() {
             </div>
 
             <div className="text-center">
-              <div className="w-16 h-16 bg-primary dark:bg-primary-foreground rounded-full flex items-center justify-center mx-auto mb-4">
-                <span className="text-2xl font-bold text-primary-foreground dark:text-primary">3</span>
+              <div className="w-16 h-16 bg-primary rounded-full flex items-center justify-center mx-auto mb-4">
+                <span className="text-2xl font-bold text-primary-foreground">3</span>
               </div>
               <h3 className="text-xl font-semibold mb-2">Review & Hire</h3>
               <p className="text-muted-foreground">
@@ -265,9 +265,9 @@ export default function Landing() {
               </CardContent>
             </Card>
 
-            <Card className="border-2 border-primary dark:border-primary-foreground relative">
+            <Card className="border-2 border-primary/20 relative">
               <div className="absolute -top-3 left-1/2 transform -translate-x-1/2">
-                <Badge className="bg-primary dark:bg-primary-foreground dark:text-black">Most Popular</Badge>
+                <Badge className="bg-primary text-primary-foreground">Most Popular</Badge>
               </div>
               <CardHeader className="text-center pb-8">
                 <CardTitle className="text-2xl">Professional</CardTitle>
@@ -321,9 +321,9 @@ export default function Landing() {
       </section>
 
       {/* CTA Section */}
-      <section id="waitlist" className="py-20 bg-primary dark:bg-primary-foreground">
+      <section id="waitlist" className="py-20 bg-primary">
         <div className="container px-4 max-w-7xl mx-auto">
-          <div className="text-center text-primary-foreground dark:text-primary">
+          <div className="text-center text-primary-foreground">
             <h2 className="text-3xl sm:text-4xl font-bold mb-4">Join the Waitlist</h2>
             <p className="text-xl mb-8 opacity-90 max-w-2xl mx-auto">
               Be the first to know when Marco launches and get exclusive early access.
@@ -338,8 +338,8 @@ export default function Landing() {
         <div className="container px-4 max-w-7xl mx-auto">
           <div className="flex flex-col md:flex-row justify-between items-center gap-4">
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 bg-primary dark:bg-primary-foreground rounded-lg flex items-center justify-center">
-                <Target className="h-5 w-5 text-primary-foreground dark:text-primary" />
+              <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
+                <Target className="h-5 w-5 text-primary-foreground" />
               </div>
               <span className="font-bold text-xl">Marco </span>
             </div>

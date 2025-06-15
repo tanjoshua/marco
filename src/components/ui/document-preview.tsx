@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { FileText, Eye, Download, Loader2, AlertCircle } from 'lucide-react';
 import { Document } from '@/lib/types/database';
 import { toast } from 'sonner';
+import Image from 'next/image';
 
 interface DocumentPreviewProps {
     document: Document;
@@ -120,7 +121,7 @@ export function DocumentPreview({ document, children }: DocumentPreviewProps) {
                         <div className="flex items-center justify-center h-96">
                             <div className="text-center space-y-4">
                                 <Loader2 className="h-8 w-8 animate-spin mx-auto" />
-                                <p className="text-sm text-gray-500">Loading document...</p>
+                                <p className="text-sm text-muted-foreground">Loading document...</p>
                             </div>
                         </div>
                     ) : previewUrl ? (
@@ -132,23 +133,28 @@ export function DocumentPreview({ document, children }: DocumentPreviewProps) {
                                     className="w-full h-96 rounded-lg border"
                                 />
                             ) : isImage() ? (
-                                <img
-                                    src={previewUrl}
-                                    alt={document.file_name}
-                                    className="max-w-full max-h-96 mx-auto rounded-lg border"
-                                />
+                                <div className="flex justify-center">
+                                    <Image
+                                        src={previewUrl}
+                                        alt={document.file_name}
+                                        width={800}
+                                        height={600}
+                                        className="max-w-full max-h-96 object-contain rounded-lg border"
+                                        unoptimized={true}
+                                    />
+                                </div>
                             ) : (
-                                <div className="flex items-center justify-center h-96 bg-gray-50 dark:bg-gray-900 rounded-lg border">
+                                <div className="flex items-center justify-center h-96 bg-muted/30 rounded-lg border">
                                     <div className="text-center space-y-4">
-                                        <FileText className="h-12 w-12 mx-auto text-gray-400" />
+                                        <FileText className="h-12 w-12 mx-auto text-muted-foreground" />
                                         <div>
-                                            <p className="font-medium text-gray-900 dark:text-gray-100">
+                                            <p className="font-medium text-foreground">
                                                 Preview not available
                                             </p>
-                                            <p className="text-sm text-gray-500">
+                                            <p className="text-sm text-muted-foreground">
                                                 This file type cannot be previewed in the browser.
                                             </p>
-                                            <p className="text-sm text-gray-500">
+                                            <p className="text-sm text-muted-foreground">
                                                 Please download the file to view it.
                                             </p>
                                         </div>
@@ -163,12 +169,12 @@ export function DocumentPreview({ document, children }: DocumentPreviewProps) {
                     ) : error ? (
                         <div className="flex items-center justify-center h-96">
                             <div className="text-center space-y-4">
-                                <AlertCircle className="h-12 w-12 mx-auto text-red-500" />
+                                <AlertCircle className="h-12 w-12 mx-auto text-destructive" />
                                 <div>
-                                    <p className="font-medium text-red-700 dark:text-red-400">
+                                    <p className="font-medium text-destructive">
                                         Failed to load document
                                     </p>
-                                    <p className="text-sm text-red-600 dark:text-red-500 mt-2">
+                                    <p className="text-sm text-destructive/80 mt-2">
                                         {error}
                                     </p>
                                 </div>
