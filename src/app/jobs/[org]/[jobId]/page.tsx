@@ -1,5 +1,6 @@
 import { getJob } from "@/lib/services/job-service"
 import { Button } from "@/components/ui/button"
+import { MarcoFooter } from "@/components/marco-footer"
 import { ArrowLeft, Building2, CalendarIcon, Clock, MapPin } from "lucide-react"
 import Link from "next/link"
 import { ApplicationForm } from "./components/application-form"
@@ -24,7 +25,7 @@ export default async function JobPage({ params }: JobPageProps) {
     }
 
     return (
-        <div className="">
+        <div className="min-h-screen bg-background flex flex-col">
             <header className="bg-white border-b">
                 <div className="max-w-4xl mx-auto px-4 py-8">
                     <Button variant="ghost" size="sm" asChild className="mb-6">
@@ -61,25 +62,29 @@ export default async function JobPage({ params }: JobPageProps) {
                 </div>
             </header>
 
-            <div className="max-w-4xl mx-auto px-4 py-8">
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                    <div className="space-y-6">
-                        <div className="prose dark:prose-invert max-w-none">
-                            <h2 className="text-xl font-semibold mb-4">Job Description</h2>
-                            <p className="text-gray-700 mb-6">{job.description}</p>
+            <main className="flex-grow">
+                <div className="max-w-4xl mx-auto px-4 py-8">
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <div className="space-y-6">
+                            <div className="prose dark:prose-invert max-w-none">
+                                <h2 className="text-xl font-semibold mb-4">Job Description</h2>
+                                <p className="text-gray-700 mb-6">{job.description}</p>
 
-                            <h2 className="text-xl font-semibold mb-4">How to Apply</h2>
-                            <p className="text-gray-700">
-                                Fill out the application form to apply for this position. Our team will review your application and get back to you if there&apos;s a match.
-                            </p>
+                                <h2 className="text-xl font-semibold mb-4">How to Apply</h2>
+                                <p className="text-gray-700">
+                                    Fill out the application form to apply for this position. Our team will review your application and get back to you if there&apos;s a match.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div>
+                            <ApplicationForm job={job} />
                         </div>
                     </div>
-
-                    <div>
-                        <ApplicationForm job={job} />
-                    </div>
                 </div>
-            </div>
+            </main>
+
+            <MarcoFooter />
         </div>
     )
 }

@@ -30,6 +30,8 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { toast } from "sonner";
 
 // Icons
 import { Plus, MoreVertical, Check, Eye, PenLine, Trash2 } from "lucide-react";
@@ -143,6 +145,8 @@ export function JobsClient({ initialJobs, organization }: JobsClientProps) {
         );
     }
 
+    const publicJobBoardUrl = `/jobs/${organization.slug}`;
+
     return (
         <div className="space-y-6">
             <div className="flex justify-between items-center">
@@ -159,6 +163,34 @@ export function JobsClient({ initialJobs, organization }: JobsClientProps) {
                     </Button>
                 </Link>
             </div>
+
+            {/* Public Job Board Alert */}
+            <Alert className="hover:bg-muted/50 transition-colors">
+                <AlertDescription className="flex items-center justify-between">
+                    <span>
+                        <strong>Public Job Board:</strong> Click{" "}
+                        <button
+                            className="underline text-blue-600 hover:text-blue-800"
+                            onClick={() => {
+                                window.open(publicJobBoardUrl, '_blank');
+                            }}
+                        >
+                            here
+                        </button>{" "}
+                        to view your organization's public job board
+                    </span>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                            navigator.clipboard.writeText(window.location.origin + publicJobBoardUrl);
+                            toast.success("Link Copied to Clipboard");
+                        }}
+                    >
+                        Copy Link
+                    </Button>
+                </AlertDescription>
+            </Alert>
 
             <Card>
                 <CardHeader>

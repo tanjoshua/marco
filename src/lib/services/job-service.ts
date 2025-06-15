@@ -55,6 +55,23 @@ export async function getJob(jobId: string): Promise<Job | null> {
   return data as Job;
 }
 
+export async function getOrganizationBySlug(organizationSlug: string): Promise<Organization | null> {
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from('organizations')
+    .select('*')
+    .eq('slug', organizationSlug)
+    .single();
+
+  if (error || !data) {
+    console.error("Error fetching organization by slug:", error);
+    return null;
+  }
+
+  return data as Organization;
+}
+
 export async function getOrganizationJobs(organizationSlug: string): Promise<Job[]> {
   const supabase = await createClient();
 
