@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MapPin, Plus, Trash2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -123,26 +123,36 @@ export default function LocationsContent({
                     </Button>
                 </div>
 
-                {/* Locations list */}
+                {/* Locations table */}
                 <div className="space-y-2">
                     {locations.length === 0 ? (
                         <p className="text-muted-foreground text-sm">No locations added yet.</p>
                     ) : (
-                        <div className="flex flex-wrap gap-2">
-                            {locations.map((location) => (
-                                <Badge key={location.id} variant="secondary" className="flex items-center gap-1">
-                                    {location.name}
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        className="h-4 w-4 p-0 hover:bg-destructive hover:text-destructive-foreground"
-                                        onClick={() => removeLocation(location.id, location.name)}
-                                    >
-                                        <Trash2 className="h-3 w-3" />
-                                    </Button>
-                                </Badge>
-                            ))}
-                        </div>
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Location Name</TableHead>
+                                    <TableHead className="w-[100px]">Actions</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {locations.map((location) => (
+                                    <TableRow key={location.id}>
+                                        <TableCell className="font-medium">{location.name}</TableCell>
+                                        <TableCell>
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                className="h-8 w-8 p-0 hover:bg-destructive hover:text-destructive-foreground"
+                                                onClick={() => removeLocation(location.id, location.name)}
+                                            >
+                                                <Trash2 className="h-4 w-4" />
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
                     )}
                 </div>
             </CardContent>

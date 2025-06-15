@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Users, Plus, Trash2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -123,26 +123,36 @@ export default function DepartmentsContent({
                     </Button>
                 </div>
 
-                {/* Departments list */}
+                {/* Departments table */}
                 <div className="space-y-2">
                     {departments.length === 0 ? (
                         <p className="text-muted-foreground text-sm">No departments added yet.</p>
                     ) : (
-                        <div className="flex flex-wrap gap-2">
-                            {departments.map((department) => (
-                                <Badge key={department.id} variant="secondary" className="flex items-center gap-1">
-                                    {department.name}
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        className="h-4 w-4 p-0 hover:bg-destructive hover:text-destructive-foreground"
-                                        onClick={() => removeDepartment(department.id, department.name)}
-                                    >
-                                        <Trash2 className="h-3 w-3" />
-                                    </Button>
-                                </Badge>
-                            ))}
-                        </div>
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Department Name</TableHead>
+                                    <TableHead className="w-[100px]">Actions</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {departments.map((department) => (
+                                    <TableRow key={department.id}>
+                                        <TableCell className="font-medium">{department.name}</TableCell>
+                                        <TableCell>
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                className="h-8 w-8 p-0 hover:bg-destructive hover:text-destructive-foreground"
+                                                onClick={() => removeDepartment(department.id, department.name)}
+                                            >
+                                                <Trash2 className="h-4 w-4" />
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
                     )}
                 </div>
             </CardContent>
