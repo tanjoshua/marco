@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
-import { ArrowLeft, FileText, Mail, Calendar, CheckCircle2, XCircle, Download, ExternalLink } from "lucide-react";
+import { ArrowLeft, FileText, Mail, Calendar, CheckCircle2, XCircle, Download } from "lucide-react";
 import { DocumentPreview } from "@/components/ui/document-preview";
 
 interface ApplicationDetailClientProps {

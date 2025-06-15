@@ -2,7 +2,7 @@ import { getOrganizationJobs } from "@/lib/services/job-service"
 
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { CalendarIcon, MapPinIcon } from "lucide-react"
+import { Badge, Building2, CalendarIcon, Clock, MapPin, MapPinIcon } from "lucide-react"
 import Link from "next/link"
 
 interface JobsPageProps {
@@ -27,38 +27,31 @@ export default async function JobsPage({ params }: JobsPageProps) {
                             <div className="text-center py-10 text-muted-foreground">No open positions found.</div>
                         ) : (
                             publishedJobs.map((job) => (
-                                <Card key={job.id}>
-                                    <CardHeader>
-                                        <CardTitle>{job.title}</CardTitle>
-                                        <CardDescription>{job.location || 'Remote'}</CardDescription>
-                                    </CardHeader>
-                                    <CardContent>
-                                        <div className="flex flex-wrap gap-4 text-sm text-muted-foreground mb-4">
-                                            {job.location && (
-                                                <div className="flex items-center">
-                                                    <MapPinIcon className="h-4 w-4 mr-1" />
-                                                    <span>{job.location}</span>
+                                <Link key={job.id} href={`/jobs/${org}/${job.id}`}>
+                                    <Card className="hover:bg-accent/50 transition-colors">
+                                        <CardHeader>
+                                            <div className="flex items-start justify-between">
+                                                <div className="space-y-2">
+                                                    <CardTitle className="text-xl">{job.title}</CardTitle>
+                                                    <div className="flex items-center gap-4 text-sm text-gray-600">
+                                                        <div className="flex items-center gap-1">
+                                                            <MapPin className="w-4 h-4" />
+                                                            {job.location}
+                                                        </div>
+                                                        <div className="flex items-center gap-1">
+                                                            <Building2 className="w-4 h-4" />
+                                                            {job.department}
+                                                        </div>
+                                                        <div className="flex items-center gap-1">
+                                                            <Clock className="w-4 h-4" />
+                                                            {job.job_type}
+                                                        </div>
+                                                    </div>
                                                 </div>
-                                            )}
-                                            {job.created_at && (
-                                                <div className="flex items-center">
-                                                    <CalendarIcon className="h-4 w-4 mr-1" />
-                                                    <span>Posted {new Date(job.created_at).toLocaleDateString()}</span>
-                                                </div>
-                                            )}
-                                        </div>
-                                        <p className="mb-4">{job.description}</p>
-                                        <div>
-                                            <h4 className="text-sm font-semibold mb-2">Type: <span className="font-normal">{job.job_type}</span></h4>
-                                            {job.department && <div className="text-sm mb-2">Department: {job.department}</div>}
-                                        </div>
-                                    </CardContent>
-                                    <CardFooter>
-                                        <Button asChild>
-                                            <Link href={`/jobs/${org}/${job.id}`}>View and Apply</Link>
-                                        </Button>
-                                    </CardFooter>
-                                </Card>
+                                            </div>
+                                        </CardHeader>
+                                    </Card>
+                                </Link>
                             ))
                         )}
 
