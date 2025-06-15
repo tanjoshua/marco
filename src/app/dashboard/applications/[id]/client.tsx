@@ -25,6 +25,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
 import { ArrowLeft, FileText, Mail, Calendar, CheckCircle2, XCircle, Download, ExternalLink } from "lucide-react";
+import { DocumentPreview } from "@/components/ui/document-preview";
 
 interface ApplicationDetailClientProps {
     application: Application;
@@ -184,62 +185,52 @@ export default function ApplicationDetailClient({
                             {documents.length > 0 ? (
                                 <div className="space-y-2">
                                     {documents.map((doc) => (
-                                        <div key={doc.id} className="flex items-center justify-between p-3 border rounded-lg bg-gray-50 dark:bg-gray-900">
-                                            <div className="flex items-center space-x-3">
-                                                <FileText className="h-5 w-5 text-blue-600" />
-                                                <div>
-                                                    <p className="text-sm font-medium">{doc.file_name}</p>
-                                                    <p className="text-xs text-gray-500 capitalize">
-                                                        {doc.document_type} • {formatDate(doc.created_at)}
-                                                    </p>
+                                        <div key={doc.id} className="border rounded-lg bg-gray-50 dark:bg-gray-900">
+                                            <DocumentPreview document={doc}>
+                                                <div className="flex items-center justify-between p-3 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors rounded-lg">
+                                                    <div className="flex items-center space-x-3">
+                                                        <FileText className="h-5 w-5 text-blue-600" />
+                                                        <div>
+                                                            <p className="text-sm font-medium">{doc.file_name}</p>
+                                                            <p className="text-xs text-gray-500 capitalize">
+                                                                {doc.document_type} • {formatDate(doc.created_at)}
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex items-center space-x-2">
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            onClick={async (e) => {
+                                                                e.stopPropagation(); // Prevent opening preview when downloading
+                                                                try {
+                                                                    // Use the secure API route for downloads
+                                                                    const response = await fetch(`/api/documents/${doc.id}`);
+
+                                                                    if (!response.ok) {
+                                                                        throw new Error('Failed to download document');
+                                                                    }
+
+                                                                    const blob = await response.blob();
+                                                                    const url = URL.createObjectURL(blob);
+                                                                    const link = window.document.createElement('a');
+                                                                    link.href = url;
+                                                                    link.download = doc.file_name;
+                                                                    link.click();
+                                                                    URL.revokeObjectURL(url);
+                                                                } catch (error) {
+                                                                    console.error('Download error:', error);
+                                                                    toast("Download failed", {
+                                                                        description: "Could not download the file"
+                                                                    });
+                                                                }
+                                                            }}
+                                                        >
+                                                            <Download className="h-4 w-4" />
+                                                        </Button>
+                                                    </div>
                                                 </div>
-                                            </div>
-                                            <div className="flex items-center space-x-2">
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    onClick={() => {
-                                                        // Generate public URL from bucket path
-                                                        const supabase = createClient();
-                                                        const { data } = supabase.storage
-                                                            .from('documents')
-                                                            .getPublicUrl(doc.file_path);
-                                                        window.open(data.publicUrl, '_blank');
-                                                    }}
-                                                >
-                                                    <ExternalLink className="h-4 w-4" />
-                                                </Button>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    onClick={async () => {
-                                                        try {
-                                                            // Download using Supabase storage method
-                                                            const supabase = createClient();
-                                                            const { data, error } = await supabase.storage
-                                                                .from('documents')
-                                                                .download(doc.file_path);
-
-                                                            if (error) throw error;
-                                                            if (!data) throw new Error('No data received');
-
-                                                            const url = URL.createObjectURL(data);
-                                                            const link = document.createElement('a');
-                                                            link.href = url;
-                                                            link.download = doc.file_name;
-                                                            link.click();
-                                                            URL.revokeObjectURL(url);
-                                                        } catch (error) {
-                                                            console.error('Download error:', error);
-                                                            toast("Download failed", {
-                                                                description: "Could not download the file"
-                                                            });
-                                                        }
-                                                    }}
-                                                >
-                                                    <Download className="h-4 w-4" />
-                                                </Button>
-                                            </div>
+                                            </DocumentPreview>
                                         </div>
                                     ))}
                                 </div>

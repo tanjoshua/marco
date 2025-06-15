@@ -2,7 +2,6 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
 export async function updateSession(request: NextRequest) {
-    // Log request path for debugging
     let supabaseResponse = NextResponse.next({
         request,
     })
@@ -16,7 +15,7 @@ export async function updateSession(request: NextRequest) {
                     return request.cookies.getAll()
                 },
                 setAll(cookiesToSet) {
-                    cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
+                    cookiesToSet.forEach(({ name, value, options }) => request.cookies.set(name, value))
                     supabaseResponse = NextResponse.next({
                         request,
                     })
@@ -38,17 +37,13 @@ export async function updateSession(request: NextRequest) {
         data: { user },
     } = await supabase.auth.getUser()
 
-    // Redirect unauthenticated users trying to access protected routes to login
-    if (!user && !request.nextUrl.pathname.startsWith('/login') && !request.nextUrl.pathname.startsWith('/auth')) {
+    if (
+        !user &&
+        request.nextUrl.pathname.startsWith('/dashboard')
+    ) {
+        // no user, redirect to login page for dashboard access
         const url = request.nextUrl.clone()
         url.pathname = '/login'
-        url.searchParams.set('redirectedFrom', request.nextUrl.pathname)
-        return NextResponse.redirect(url)
-    }
-
-    // Redirect authenticated users away from login page to dashboard
-    if (user && request.nextUrl.pathname.startsWith('/login')) {
-        const url = new URL('/dashboard', request.url)
         return NextResponse.redirect(url)
     }
 
