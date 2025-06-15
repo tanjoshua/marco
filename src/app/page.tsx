@@ -245,31 +245,21 @@ export default function Landing() {
                 <CardTitle className="text-2xl">Starter</CardTitle>
                 <CardDescription>Perfect for trying out AI screening</CardDescription>
                 <div className="mt-4">
-                  <span className="text-4xl font-bold">Free</span>
+                  <span className="text-4xl font-bold">$20</span>
+                  <span className="text-muted-foreground">/month</span>
                 </div>
               </CardHeader>
               <CardContent>
                 <ul className="space-y-3">
                   <li className="flex items-center gap-2">
                     <CheckCircle className="h-4 w-4" />
-                    20 AI screenings/month
+                    100 AI screenings/month
                   </li>
                   <li className="flex items-center gap-2">
                     <CheckCircle className="h-4 w-4" />
-                    Basic candidate matching
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4" />
-                    Simple job posting
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4" />
-                    Email support
+                    Job Board
                   </li>
                 </ul>
-                <Button className="w-full mt-8" variant="outline">
-                  Get Started Free
-                </Button>
               </CardContent>
             </Card>
 
@@ -281,7 +271,7 @@ export default function Landing() {
                 <CardTitle className="text-2xl">Professional</CardTitle>
                 <CardDescription>For growing teams</CardDescription>
                 <div className="mt-4">
-                  <span className="text-4xl font-bold">$99</span>
+                  <span className="text-4xl font-bold">$199</span>
                   <span className="text-muted-foreground">/month</span>
                 </div>
               </CardHeader>
@@ -289,28 +279,17 @@ export default function Landing() {
                 <ul className="space-y-3">
                   <li className="flex items-center gap-2">
                     <CheckCircle className="h-4 w-4" />
-                    200 AI screenings/month
+                    Everything in Starter
                   </li>
                   <li className="flex items-center gap-2">
                     <CheckCircle className="h-4 w-4" />
-                    Advanced candidate matching
+                    2000 AI screenings/month
                   </li>
-                  <li className="flex items-center gap-2 text-muted-foreground">
-                    <Clock className="h-4 w-4" />
-                    Team collaboration (coming soon)
-                  </li>
-                  <li className="flex items-center gap-2 text-muted-foreground">
-                    <Clock className="h-4 w-4" />
-                    Custom workflows (coming soon)
-                  </li>
-                  <li className="flex items-center gap-2 text-muted-foreground">
-                    <Clock className="h-4 w-4" />
-                    Analytics dashboard (coming soon)
+                  <li className="flex items-center gap-2">
+                    <CheckCircle className="h-4 w-4" />
+                    Email support
                   </li>
                 </ul>
-                <Button className="w-full mt-8 bg-primary hover:bg-primary/90 dark:bg-primary-foreground dark:hover:bg-primary-foreground/90 dark:text-primary">
-                  Get Early Access
-                </Button>
               </CardContent>
             </Card>
 
@@ -332,22 +311,7 @@ export default function Landing() {
                     <CheckCircle className="h-4 w-4" />
                     Priority support
                   </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4" />
-                    Custom integrations
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4" />
-                    Dedicated account manager
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4" />
-                    SLA guarantees
-                  </li>
                 </ul>
-                <Button className="w-full mt-8" variant="outline">
-                  Contact Us
-                </Button>
               </CardContent>
             </Card>
           </div>
