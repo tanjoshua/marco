@@ -32,14 +32,14 @@ export function WaitlistForm() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                className="flex-1 px-4 py-3 text-foreground bg-background"
+                className="flex-1 px-4 py-3 bg-background border-border text-foreground placeholder:text-muted-foreground"
                 disabled={isPending}
             />
             <Button
                 type="submit"
                 size="lg"
                 disabled={isPending}
-                className="bg-primary-foreground text-primary hover:bg-primary-foreground/90 dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90 px-8 py-3"
+                className="bg-primary text-primary-foreground hover:bg-primary/90 px-8 py-3 font-semibold"
             >
                 {isPending ? "Joining..." : "Join Waitlist"}
             </Button>

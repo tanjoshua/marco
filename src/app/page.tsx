@@ -8,6 +8,8 @@ import Link from "next/link"
 import { Target, Clock, Users, Shield, Zap, CheckCircle, ArrowRight, BarChart3, Rocket, Search } from "lucide-react"
 import { WaitlistForm } from "@/components/waitlist-form"
 import { Toaster } from "sonner"
+import { InteractiveHoverButton } from "@/components/magicui/interactive-hover-button"
+import { AuroraText } from "@/components/magicui/aurora-text"
 
 export default function Landing() {
   return (
@@ -64,24 +66,17 @@ export default function Landing() {
               Coming Soon
             </Badge>
             <h1 className="text-4xl sm:text-6xl font-bold tracking-tight mb-6">
-              AI-Powered
+              <AuroraText>AI-Powered</AuroraText>
               <span className="block">Recruitment Platform</span>
             </h1>
             <p className="text-xl text-muted-foreground mb-8 max-w-2xl mx-auto leading-relaxed">
               Marco uses AI to screen candidates, analyze applications, and streamline your hiring process.
               Built for modern teams who want to hire more efficiently.
             </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center mb-12">
-              <Button
-                size="lg"
-                className="text-lg px-8 py-6"
-                asChild
-              >
-                <Link href="#waitlist">
-                  Join Waitlist
-                  <ArrowRight className="ml-2 h-5 w-5" />
-                </Link>
-              </Button>
+            <div className="mb-12">
+              <InteractiveHoverButton>
+                <Link href="#waitlist">Join Waitlist</Link>
+              </InteractiveHoverButton>
             </div>
 
             {/* Trust Indicators */}
@@ -104,7 +99,7 @@ export default function Landing() {
       </section>
 
       {/* Features Section */}
-      <section id="features" className="py-20 bg-gray-50 dark:bg-gray-900/20">
+      <section id="features" className="py-20 bg-accent/50">
         <div className="container px-4 max-w-7xl mx-auto">
           <div className="text-center mb-16">
             <h2 className="text-3xl sm:text-4xl font-bold mb-4">Core Features</h2>
@@ -116,7 +111,7 @@ export default function Landing() {
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
             <Card className="border shadow-sm hover:shadow-md transition-shadow">
               <CardHeader>
-                <div className="w-12 h-12 bg-gray-100 dark:bg-gray-800 rounded-lg flex items-center justify-center mb-4">
+                <div className="w-12 h-12 bg-accent rounded-lg flex items-center justify-center mb-4">
                   <Search className="h-6 w-6" />
                 </div>
                 <CardTitle>AI Resume Screening</CardTitle>
@@ -128,7 +123,7 @@ export default function Landing() {
 
             <Card className="border shadow-sm hover:shadow-md transition-shadow">
               <CardHeader>
-                <div className="w-12 h-12 bg-gray-100 dark:bg-gray-800 rounded-lg flex items-center justify-center mb-4">
+                <div className="w-12 h-12 bg-accent rounded-lg flex items-center justify-center mb-4">
                   <Target className="h-6 w-6" />
                 </div>
                 <CardTitle>Candidate Matching</CardTitle>
@@ -140,7 +135,7 @@ export default function Landing() {
 
             <Card className="border shadow-sm hover:shadow-md transition-shadow">
               <CardHeader>
-                <div className="w-12 h-12 bg-gray-100 dark:bg-gray-800 rounded-lg flex items-center justify-center mb-4">
+                <div className="w-12 h-12 bg-accent rounded-lg flex items-center justify-center mb-4">
                   <Zap className="h-6 w-6" />
                 </div>
                 <CardTitle>Automated Workflows</CardTitle>
@@ -152,7 +147,7 @@ export default function Landing() {
 
             <Card className="border shadow-sm hover:shadow-md transition-shadow">
               <CardHeader>
-                <div className="w-12 h-12 bg-gray-100 dark:bg-gray-800 rounded-lg flex items-center justify-center mb-4">
+                <div className="w-12 h-12 bg-accent rounded-lg flex items-center justify-center mb-4">
                   <BarChart3 className="h-6 w-6" />
                 </div>
                 <CardTitle>Hiring Analytics</CardTitle>
@@ -164,7 +159,7 @@ export default function Landing() {
 
             <Card className="border shadow-sm hover:shadow-md transition-shadow">
               <CardHeader>
-                <div className="w-12 h-12 bg-gray-100 dark:bg-gray-800 rounded-lg flex items-center justify-center mb-4">
+                <div className="w-12 h-12 bg-accent rounded-lg flex items-center justify-center mb-4">
                   <Users className="h-6 w-6" />
                 </div>
                 <CardTitle>Team Collaboration</CardTitle>
@@ -176,7 +171,7 @@ export default function Landing() {
 
             <Card className="border shadow-sm hover:shadow-md transition-shadow">
               <CardHeader>
-                <div className="w-12 h-12 bg-gray-100 dark:bg-gray-800 rounded-lg flex items-center justify-center mb-4">
+                <div className="w-12 h-12 bg-accent rounded-lg flex items-center justify-center mb-4">
                   <Shield className="h-6 w-6" />
                 </div>
                 <CardTitle>Data Security</CardTitle>
@@ -232,7 +227,7 @@ export default function Landing() {
       </section>
 
       {/* Pricing Section */}
-      <section id="pricing" className="py-20 bg-gray-50 dark:bg-gray-900/20">
+      <section id="pricing" className="py-20 bg-accent/50">
         <div className="container px-4 max-w-7xl mx-auto">
           <div className="text-center mb-16">
             <h2 className="text-3xl sm:text-4xl font-bold mb-4">Pricing</h2>
@@ -321,11 +316,11 @@ export default function Landing() {
       </section>
 
       {/* CTA Section */}
-      <section id="waitlist" className="py-20 bg-primary">
+      <section id="waitlist" className="py-20 ">
         <div className="container px-4 max-w-7xl mx-auto">
-          <div className="text-center text-primary-foreground">
+          <div className="text-center">
             <h2 className="text-3xl sm:text-4xl font-bold mb-4">Join the Waitlist</h2>
-            <p className="text-xl mb-8 opacity-90 max-w-2xl mx-auto">
+            <p className="text-xl mb-8 text-muted-foreground max-w-2xl mx-auto">
               Be the first to know when Marco launches and get exclusive early access.
             </p>
             <WaitlistForm />
@@ -334,7 +329,7 @@ export default function Landing() {
       </section>
 
       {/* Footer */}
-      <footer className="py-12 border-t">
+      <footer className="py-12 border-t bg-accent/50">
         <div className="container px-4 max-w-7xl mx-auto">
           <div className="flex flex-col md:flex-row justify-between items-center gap-4">
             <div className="flex items-center gap-2">
