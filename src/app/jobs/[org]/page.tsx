@@ -23,7 +23,7 @@ export default async function JobsPage({ params }: JobsPageProps) {
             <div className="min-h-screen bg-background flex items-center justify-center">
                 <div className="text-center">
                     <h1 className="text-2xl font-bold mb-2">Organization not found</h1>
-                    <p className="text-muted-foreground">The organization you're looking for doesn't exist.</p>
+                    <p className="text-muted-foreground">The organization you&apos;re looking for doesn&apos;t exist.</p>
                 </div>
             </div>
         );

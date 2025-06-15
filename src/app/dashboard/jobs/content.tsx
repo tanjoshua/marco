@@ -177,7 +177,7 @@ export function JobsClient({ initialJobs, organization }: JobsClientProps) {
                         >
                             here
                         </button>{" "}
-                        to view your organization's public job board
+                        to view your organization&apos;s public job board
                     </span>
                     <Button
                         variant="outline"
