@@ -2,6 +2,9 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
 import { createClient } from "@/lib/supabase/client";
 import { Organization, OrganizationLocation, OrganizationDepartment } from "@/lib/types/database";
 
@@ -26,6 +29,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
 import { Loader2, ArrowLeft, AlertCircle } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -40,24 +52,40 @@ const jobTypes = [
   "Remote",
 ];
 
+// Form validation schema
+const jobFormSchema = z.object({
+  title: z.string().min(1, "Job title is required").max(100, "Job title must be less than 100 characters"),
+  location: z.string().optional(),
+  job_type: z.string().min(1, "Job type is required"),
+  description: z.string().min(10, "Job description must be at least 10 characters").max(5000, "Job description must be less than 5000 characters"),
+  department: z.string().optional(),
+  publishImmediately: z.boolean(),
+  autoRunAI: z.boolean(),
+  aiSystemPrompt: z.string().optional(),
+});
+
+type JobFormValues = z.infer<typeof jobFormSchema>;
+
 export default function NewJobPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
   const [organization, setOrganization] = useState<Organization | null>(null);
   const [locations, setLocations] = useState<OrganizationLocation[]>([]);
   const [departments, setDepartments] = useState<OrganizationDepartment[]>([]);
 
-  // Form state
-  const [formData, setFormData] = useState({
-    title: "",
-    location: "",
-    job_type: "Full time",
-    description: "",
-    department: "",
+  const form = useForm<JobFormValues>({
+    resolver: zodResolver(jobFormSchema),
+    defaultValues: {
+      title: "",
+      location: "",
+      job_type: "Full time",
+      description: "",
+      department: "",
+      publishImmediately: false,
+      autoRunAI: false,
+      aiSystemPrompt: "",
+    },
   });
-
-  const [publishImmediately, setPublishImmediately] = useState(false);
 
   useEffect(() => {
     async function fetchData() {
@@ -123,43 +151,25 @@ export default function NewJobPage() {
     fetchData();
   }, [router]);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-  };
-
-  const handleJobTypeChange = (value: string) => {
-    setFormData((prev) => ({ ...prev, job_type: value }));
-  };
-
-  const handleLocationChange = (value: string) => {
-    setFormData((prev) => ({ ...prev, location: value }));
-  };
-
-  const handleDepartmentChange = (value: string) => {
-    setFormData((prev) => ({ ...prev, department: value }));
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const onSubmit = async (values: JobFormValues) => {
     if (!organization) return;
 
     try {
-      setSubmitting(true);
       const supabase = createClient();
 
       // Add the job to the database
       const { error } = await supabase
         .from('jobs')
         .insert([{
-          title: formData.title,
-          location: formData.location || null,
-          job_type: formData.job_type,
-          description: formData.description,
-          department: formData.department || null,
+          title: values.title,
+          location: values.location || null,
+          job_type: values.job_type,
+          description: values.description,
+          department: values.department || null,
           organization_id: organization.id,
-          status: publishImmediately ? 'published' : 'draft',
-          published_at: publishImmediately ? new Date().toISOString() : null
+          status: values.publishImmediately ? 'published' : 'draft',
+          published_at: values.publishImmediately ? new Date().toISOString() : null,
+          ai_recommendation_system_prompt: values.aiSystemPrompt || null
         }])
         .select();
 
@@ -168,7 +178,7 @@ export default function NewJobPage() {
       }
 
       toast("Job Created", {
-        description: publishImmediately
+        description: values.publishImmediately
           ? "Your job listing has been published and is now live."
           : "Your job listing has been created as a draft.",
       });
@@ -180,8 +190,6 @@ export default function NewJobPage() {
       toast.error("Error", {
         description: "There was an error creating your job listing.",
       });
-    } finally {
-      setSubmitting(false);
     }
   };
 
@@ -258,178 +266,274 @@ export default function NewJobPage() {
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-8">
-          {/* Basic Information */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Basic Information</CardTitle>
-              <CardDescription>
-                Essential details about the position
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid gap-4">
-                <div className="grid gap-2">
-                  <Label htmlFor="title">Job Title *</Label>
-                  <Input
-                    id="title"
-                    name="title"
-                    value={formData.title}
-                    onChange={handleChange}
-                    placeholder="e.g. Software Engineer"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="grid gap-2">
-                  <Label htmlFor="location">Location</Label>
-                  {locations.length > 0 ? (
-                    <Select
-                      value={formData.location}
-                      onValueChange={handleLocationChange}
-                    >
-                      <SelectTrigger id="location">
-                        <SelectValue placeholder="Select a location" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {locations.map((location) => (
-                          <SelectItem key={location.id} value={location.name}>
-                            {location.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  ) : (
-                    <div className="flex items-center gap-2 p-2 border rounded-md bg-muted/50">
-                      <AlertCircle className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-sm text-muted-foreground">
-                        No locations configured.{" "}
-                        <Link href="/dashboard/organization" className="underline hover:no-underline">
-                          Add locations
-                        </Link>
-                      </span>
-                    </div>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+            {/* Basic Information */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Basic Information</CardTitle>
+                <CardDescription>
+                  Essential details about the position
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <FormField
+                  control={form.control}
+                  name="title"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Job Title *</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="e.g. Software Engineer"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
                   )}
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="job_type">Job Type</Label>
-                  <Select
-                    value={formData.job_type}
-                    onValueChange={handleJobTypeChange}
-                  >
-                    <SelectTrigger id="job_type">
-                      <SelectValue placeholder="Select job type" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {jobTypes.map((type) => (
-                        <SelectItem key={type} value={type}>
-                          {type}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <div className="grid gap-2">
-                <Label htmlFor="department">Department</Label>
-                {departments.length > 0 ? (
-                  <Select
-                    value={formData.department}
-                    onValueChange={handleDepartmentChange}
-                  >
-                    <SelectTrigger id="department">
-                      <SelectValue placeholder="Select a department" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {departments.map((department) => (
-                        <SelectItem key={department.id} value={department.name}>
-                          {department.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                ) : (
-                  <div className="flex items-center gap-2 p-2 border rounded-md bg-muted/50">
-                    <AlertCircle className="h-4 w-4 text-muted-foreground" />
-                    <span className="text-sm text-muted-foreground">
-                      No departments configured.{" "}
-                      <Link href="/dashboard/organization" className="underline hover:no-underline">
-                        Add departments
-                      </Link>
-                    </span>
-                  </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Job Description */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Job Description</CardTitle>
-              <CardDescription>
-                Provide details about the role and responsibilities
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="grid gap-2">
-                <Label htmlFor="description">Job Description *</Label>
-                <Textarea
-                  id="description"
-                  name="description"
-                  value={formData.description}
-                  onChange={handleChange}
-                  placeholder="Describe the role and your company..."
-                  className="min-h-[150px]"
-                  required
                 />
-                <p className="text-sm text-muted-foreground">
-                  This will be visible to candidates on the public job posting.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
 
-          {/* Job Status */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Job Status</CardTitle>
-              <CardDescription>Control whether this job is visible to candidates</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center justify-between">
-                <div className="space-y-1">
-                  <Label htmlFor="publish-toggle">Publish Job</Label>
-                  <p className="text-sm text-muted-foreground">Make this job visible on your public job board</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Switch
-                    id="publish-toggle"
-                    checked={publishImmediately}
-                    onCheckedChange={setPublishImmediately}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <FormField
+                    control={form.control}
+                    name="location"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Location</FormLabel>
+                        {locations.length > 0 ? (
+                          <Select onValueChange={field.onChange} value={field.value}>
+                            <FormControl>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select a location" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {locations.map((location) => (
+                                <SelectItem key={location.id} value={location.name}>
+                                  {location.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          <div className="flex items-center gap-2 p-2 border rounded-md bg-muted/50">
+                            <AlertCircle className="h-4 w-4 text-muted-foreground" />
+                            <span className="text-sm text-muted-foreground">
+                              No locations configured.{" "}
+                              <Link href="/dashboard/organization" className="underline hover:no-underline">
+                                Add locations
+                              </Link>
+                            </span>
+                          </div>
+                        )}
+                        <FormMessage />
+                      </FormItem>
+                    )}
                   />
-                  <Badge variant={publishImmediately ? "default" : "secondary"}>
-                    {publishImmediately ? "Active" : "Draft"}
-                  </Badge>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
 
-          {/* Submit Buttons */}
-          <div className="flex flex-col sm:flex-row gap-4 pt-4">
-            <Button type="submit" disabled={submitting} className="flex-1">
-              {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {submitting ? "Creating..." : "Create Job"}
-            </Button>
-            <Button type="button" variant="outline" onClick={() => router.back()} className="flex-1">
-              Cancel
-            </Button>
-          </div>
-        </form>
+                  <FormField
+                    control={form.control}
+                    name="job_type"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Job Type</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select job type" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {jobTypes.map((type) => (
+                              <SelectItem key={type} value={type}>
+                                {type}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <FormField
+                  control={form.control}
+                  name="department"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Department</FormLabel>
+                      {departments.length > 0 ? (
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select a department" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {departments.map((department) => (
+                              <SelectItem key={department.id} value={department.name}>
+                                {department.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <div className="flex items-center gap-2 p-2 border rounded-md bg-muted/50">
+                          <AlertCircle className="h-4 w-4 text-muted-foreground" />
+                          <span className="text-sm text-muted-foreground">
+                            No departments configured.{" "}
+                            <Link href="/dashboard/organization" className="underline hover:no-underline">
+                              Add departments
+                            </Link>
+                          </span>
+                        </div>
+                      )}
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </CardContent>
+            </Card>
+
+            {/* Job Description */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Job Description</CardTitle>
+                <CardDescription>
+                  Provide details about the role and responsibilities
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <FormField
+                  control={form.control}
+                  name="description"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Job Description *</FormLabel>
+                      <FormControl>
+                        <Textarea
+                          placeholder="Describe the role and your company..."
+                          className="min-h-[150px]"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        This will be visible to candidates on the public job posting.
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </CardContent>
+            </Card>
+
+            {/* Job Status */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Job Status</CardTitle>
+                <CardDescription>Control whether this job is visible to candidates</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <FormField
+                  control={form.control}
+                  name="publishImmediately"
+                  render={({ field }) => (
+                    <FormItem className="flex items-center justify-between">
+                      <div className="space-y-1">
+                        <FormLabel>Publish Job</FormLabel>
+                        <FormDescription>
+                          Make this job visible on your public job board
+                        </FormDescription>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <FormControl>
+                          <Switch
+                            checked={field.value}
+                            onCheckedChange={field.onChange}
+                          />
+                        </FormControl>
+                        <Badge variant={field.value ? "default" : "secondary"}>
+                          {field.value ? "Active" : "Draft"}
+                        </Badge>
+                      </div>
+                    </FormItem>
+                  )}
+                />
+              </CardContent>
+            </Card>
+
+            {/* AI Configuration */}
+            <Card>
+              <CardHeader>
+                <CardTitle>AI Recommendations</CardTitle>
+                <CardDescription>
+                  Configure AI-powered applicant screening for this position
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <FormField
+                  control={form.control}
+                  name="autoRunAI"
+                  render={({ field }) => (
+                    <FormItem className="flex items-center justify-between">
+                      <div className="space-y-1">
+                        <FormLabel>Auto-run AI Recommendations</FormLabel>
+                        <FormDescription>
+                          Automatically analyze applications as they are submitted
+                        </FormDescription>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <FormControl>
+                          <Switch
+                            checked={field.value}
+                            onCheckedChange={field.onChange}
+                          />
+                        </FormControl>
+                        <Badge variant={field.value ? "default" : "secondary"}>
+                          {field.value ? "Enabled" : "Disabled"}
+                        </Badge>
+                      </div>
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="aiSystemPrompt"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>AI System Prompt</FormLabel>
+                      <FormControl>
+                        <Textarea
+                          placeholder="Describe what kind of applicants you're looking for. For example: 'We need candidates with 3+ years of React experience, strong problem-solving skills, and experience working in fast-paced startup environments. Prioritize candidates who show initiative and have contributed to open-source projects.'"
+                          className="min-h-[120px]"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        This prompt will guide the AI in evaluating applications. Be specific about skills, experience, and qualities you value.
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </CardContent>
+            </Card>
+
+            {/* Submit Buttons */}
+            <div className="flex flex-col sm:flex-row gap-4 pt-4">
+              <Button type="submit" disabled={form.formState.isSubmitting} className="flex-1">
+                {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {form.formState.isSubmitting ? "Creating..." : "Create Job"}
+              </Button>
+              <Button type="button" variant="outline" onClick={() => router.back()} className="flex-1">
+                Cancel
+              </Button>
+            </div>
+          </form>
+        </Form>
       </div>
     </div>
   );
