@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge"
 import { ThemeToggle } from "@/components/theme-toggle"
 import Link from "next/link"
-import { Target, Clock, Users, Shield, Zap, CheckCircle, BarChart3, Rocket, Search } from "lucide-react"
+import { Rabbit, Clock, Users, Shield, Zap, CheckCircle, BarChart3, Rocket, Search, Target } from "lucide-react"
 import { WaitlistForm } from "@/components/waitlist-form"
 import { Toaster } from "sonner"
 import { InteractiveHoverButton } from "@/components/magicui/interactive-hover-button"
@@ -20,7 +20,7 @@ export default function Landing() {
           <div className="flex items-center gap-8">
             <Link href="/" className="flex items-center gap-2">
               <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
-                <Target className="h-5 w-5 text-primary-foreground" />
+                <Rabbit className="h-5 w-5 text-primary-foreground" />
               </div>
               <span className="font-bold text-xl">Marco</span>
             </Link>
@@ -90,7 +90,7 @@ export default function Landing() {
                 Quick Setup
               </div>
               <div className="flex items-center gap-2">
-                <Target className="h-4 w-4" />
+                <Rabbit className="h-4 w-4" />
                 AI-Powered
               </div>
             </div>
@@ -334,7 +334,7 @@ export default function Landing() {
           <div className="flex flex-col md:flex-row justify-between items-center gap-4">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
-                <Target className="h-5 w-5 text-primary-foreground" />
+                <Rabbit className="h-5 w-5 text-primary-foreground" />
               </div>
               <span className="font-bold text-xl">Marco </span>
             </div>

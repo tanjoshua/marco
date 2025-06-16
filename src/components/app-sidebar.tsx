@@ -21,7 +21,7 @@ import {
 
 // Icons
 import {
-    Target,
+    Rabbit,
     LayoutDashboard,
     BriefcaseBusiness,
     Building2,
@@ -80,7 +80,7 @@ export function AppSidebar({ userData }: AppSidebarProps) {
             <SidebarHeader>
                 <div className="flex items-center gap-2 px-2 py-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-2">
                     <div className="w-8 h-8 bg-primary dark:bg-primary-foreground rounded-lg flex items-center justify-center flex-shrink-0">
-                        <Target className="h-5 w-5 text-primary-foreground dark:text-primary" />
+                        <Rabbit className="h-5 w-5 text-primary-foreground dark:text-primary" />
                     </div>
                     <span className="font-bold text-xl group-data-[collapsible=icon]:hidden">
                         Marco
