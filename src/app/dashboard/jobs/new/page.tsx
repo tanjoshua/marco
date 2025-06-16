@@ -169,6 +169,7 @@ export default function NewJobPage() {
           organization_id: organization.id,
           status: values.publishImmediately ? 'published' : 'draft',
           published_at: values.publishImmediately ? new Date().toISOString() : null,
+          ai_recommendation_autorun: values.autoRunAI,
           ai_recommendation_system_prompt: values.aiSystemPrompt || null
         }])
         .select();

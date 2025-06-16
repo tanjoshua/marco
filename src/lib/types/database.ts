@@ -35,7 +35,7 @@ export type Job = {
   job_type: string;
   department?: string | null;
   status: 'draft' | 'published' | 'closed';
-  ai_recommendation_status: 'not_started' | 'processing' | 'completed';
+  ai_recommendation_autorun: boolean;
   ai_recommendation_system_prompt?: string | null;
   published_at?: string | null;
   created_at: string;
@@ -48,6 +48,7 @@ export type Application = {
   applicant_name: string;
   applicant_email: string;
   status: 'submitted' | 'under_review' | 'interview' | 'accepted' | 'rejected';
+  ai_recommendation_status: 'not_started' | 'processing' | 'completed';
   created_at: string;
 };
 
