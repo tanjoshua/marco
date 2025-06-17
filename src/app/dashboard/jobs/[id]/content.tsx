@@ -11,7 +11,6 @@ import {
     Card,
     CardContent,
     CardDescription,
-    CardFooter,
     CardHeader,
     CardTitle,
 } from "@/components/ui/card";
@@ -30,9 +29,9 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
-import { Separator } from "@/components/ui/separator";
+
 import { toast } from "sonner";
-import { ArrowLeft, PenLine, Globe, Briefcase, Building, Users, Calendar, MapPin, Copy, ExternalLink } from 'lucide-react';
+import { ArrowLeft, PenLine, Globe, Briefcase, Building, Users, Calendar, MapPin, Copy } from 'lucide-react';
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
 interface JobDetailClientProps {
