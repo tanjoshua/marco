@@ -34,6 +34,7 @@ import {
 import { toast } from "sonner";
 import { ArrowLeft, PenLine, Globe, Briefcase, Building, Users, Calendar, MapPin, Copy } from 'lucide-react';
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import ApplicantStageView from "@/components/applicant-stage-view";
 
 interface JobDetailClientProps {
     job: Job;
@@ -355,85 +356,11 @@ export default function JobDetailClient({ job: initialJob, organization, applica
                     </TabsContent>
 
                     <TabsContent value="applications" className="space-y-6">
-                        {/* Applications */}
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2">
-                                    <Users className="h-5 w-5" />
-                                    Applications
-                                </CardTitle>
-                                <CardDescription>
-                                    {applications.length} {applications.length === 1 ? "applicant" : "applicants"} for this position
-                                </CardDescription>
-                            </CardHeader>
-                            <CardContent>
-                                {applications.length > 0 ? (
-                                    <div className="overflow-x-auto">
-                                        <Table>
-                                            <TableHeader>
-                                                <TableRow>
-                                                    <TableHead>Name</TableHead>
-                                                    <TableHead>Email</TableHead>
-                                                    <TableHead>Status</TableHead>
-                                                    <TableHead>Applied</TableHead>
-                                                </TableRow>
-                                            </TableHeader>
-                                            <TableBody>
-                                                {applications.map((app) => (
-                                                    <TableRow key={app.id} onClick={() => router.push(`/dashboard/applications/${app.id}`)} className="cursor-pointer hover:bg-muted/50">
-                                                        <TableCell className="font-medium">
-                                                            {app.applicant_name}
-                                                        </TableCell>
-                                                        <TableCell>{app.applicant_email}</TableCell>
-                                                        <TableCell>
-                                                            {(() => {
-                                                                switch (app.status) {
-                                                                    case 'submitted':
-                                                                        return <Badge variant="outline">Submitted</Badge>;
-                                                                    case 'under_review':
-                                                                        return <Badge className="bg-blue-500 hover:bg-blue-600">Under Review</Badge>;
-                                                                    case 'interview':
-                                                                        return <Badge className="bg-purple-500 hover:bg-purple-600">Interview</Badge>;
-                                                                    case 'accepted':
-                                                                        return <Badge className="bg-green-500 hover:bg-green-600">Accepted</Badge>;
-                                                                    case 'rejected':
-                                                                        return <Badge className="bg-red-500 hover:bg-red-600">Rejected</Badge>;
-                                                                    default:
-                                                                        return <Badge variant="outline">{String(app.status).replace('_', ' ')}</Badge>;
-                                                                }
-                                                            })()}
-                                                        </TableCell>
-                                                        <TableCell>{formatDate(app.created_at)}</TableCell>
-                                                    </TableRow>
-                                                ))}
-                                            </TableBody>
-                                        </Table>
-                                    </div>
-                                ) : (
-                                    <div className="text-center py-12">
-                                        <Users className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                                        <h3 className="text-lg font-medium text-foreground mb-2">No applications yet</h3>
-                                        <p className="text-sm text-muted-foreground max-w-sm mx-auto">
-                                            {job.status === 'draft'
-                                                ? "Publish this job to start receiving applications from candidates."
-                                                : job.status === 'closed'
-                                                    ? "This job is closed and no longer accepting applications."
-                                                    : "Applications will appear here as candidates apply to this position."
-                                            }
-                                        </p>
-                                        {job.status === 'draft' && (
-                                            <Button
-                                                className="mt-4"
-                                                onClick={handlePublishJob}
-                                            >
-                                                <Globe className="h-4 w-4 mr-2" />
-                                                Publish Job Now
-                                            </Button>
-                                        )}
-                                    </div>
-                                )}
-                            </CardContent>
-                        </Card>
+                        {/* Stage-based Application View */}
+                        <ApplicantStageView 
+                            jobId={job.id} 
+                            organizationId={organization.id} 
+                        />
                     </TabsContent>
                 </Tabs>
             </div>

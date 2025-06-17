@@ -42,6 +42,7 @@ import { Loader2, ArrowLeft, AlertCircle } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
+import JobStageConfigurator from "@/components/job-stage-configurator";
 
 const jobTypes = [
   "Full time",
@@ -52,6 +53,13 @@ const jobTypes = [
   "Remote",
 ];
 
+// Define stage type
+interface JobStage {
+  name: string;
+  description: string;
+  order: number;
+}
+
 // Form validation schema
 const jobFormSchema = z.object({
   title: z.string().min(1, "Job title is required").max(100, "Job title must be less than 100 characters"),
@@ -59,6 +67,11 @@ const jobFormSchema = z.object({
   job_type: z.string().min(1, "Job type is required"),
   description: z.string().min(10, "Job description must be at least 10 characters").max(5000, "Job description must be less than 5000 characters"),
   department_id: z.string().min(1, "Department is required"),
+  stages: z.array(z.object({
+    name: z.string().min(1, "Stage name is required"),
+    description: z.string(),
+    order: z.number()
+  })).min(1, "At least one stage is required"),
   publishImmediately: z.boolean(),
   autoRunAI: z.boolean(),
   aiSystemPrompt: z.string().optional(),
@@ -81,6 +94,7 @@ export default function NewJobPage() {
       job_type: "Full time",
       description: "",
       department_id: "",
+      stages: [],
       publishImmediately: false,
       autoRunAI: false,
       aiSystemPrompt: "",
@@ -157,8 +171,8 @@ export default function NewJobPage() {
     try {
       const supabase = createClient();
 
-      // Add the job to the database
-      const { error } = await supabase
+      // First, add the job to the database
+      const { data: jobData, error: jobError } = await supabase
         .from('jobs')
         .insert([{
           title: values.title,
@@ -172,10 +186,43 @@ export default function NewJobPage() {
           ai_recommendation_autorun: values.autoRunAI,
           ai_recommendation_system_prompt: values.aiSystemPrompt || null
         }])
-        .select();
+        .select()
+        .single();
 
-      if (error) {
-        throw error;
+      if (jobError) {
+        throw jobError;
+      }
+
+      // Handle custom stages if provided
+      if (values.stages && values.stages.length > 0 && jobData) {
+        // First, delete any auto-created default stages
+        await supabase
+          .from('job_stages')
+          .delete()
+          .eq('job_id', jobData.id)
+          .eq('is_default', true);
+
+        // Then insert our custom stages
+        const stageInserts = values.stages.map(stage => ({
+          job_id: jobData.id,
+          organization_id: organization.id,
+          name: stage.name,
+          description: stage.description,
+          stage_order: stage.order,
+          is_default: false // Custom stages are not default
+        }));
+
+        const { error: stagesError } = await supabase
+          .from('job_stages')
+          .insert(stageInserts);
+
+        if (stagesError) {
+          console.error("Error creating stages:", stagesError);
+          // Don't fail the whole process if stages fail
+          toast.error("Warning", {
+            description: "Job created but there was an issue with custom stages. Default stages will be used.",
+          });
+        }
       }
 
       toast("Job Created", {
@@ -429,6 +476,23 @@ export default function NewJobPage() {
                 />
               </CardContent>
             </Card>
+
+            {/* Hiring Stages Configuration */}
+            <FormField
+              control={form.control}
+              name="stages"
+              render={({ field }) => (
+                <FormItem>
+                  <FormControl>
+                    <JobStageConfigurator
+                      value={field.value}
+                      onChange={field.onChange}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             {/* Job Status */}
             <Card>

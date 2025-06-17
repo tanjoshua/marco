@@ -1,0 +1,325 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { Tables } from "@/lib/types/supabase";
+
+// UI Components
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
+import { 
+  Plus, 
+  X, 
+  GripVertical, 
+  ArrowUp, 
+  ArrowDown,
+  RotateCcw
+} from "lucide-react";
+import { toast } from "sonner";
+
+interface JobStage {
+  name: string;
+  description: string;
+  order: number;
+}
+
+interface StageTemplate {
+  id: string;
+  name: string;
+  description: string | null;
+  stages: JobStage[];
+  is_system_default: boolean | null;
+}
+
+interface JobStageConfiguratorProps {
+  value: JobStage[];
+  onChange: (stages: JobStage[]) => void;
+}
+
+export default function JobStageConfigurator({ value, onChange }: JobStageConfiguratorProps) {
+  const [templates, setTemplates] = useState<StageTemplate[]>([]);
+  const [selectedTemplate, setSelectedTemplate] = useState<string>("");
+  const [loading, setLoading] = useState(true);
+  const [showCustomize, setShowCustomize] = useState(false);
+
+  useEffect(() => {
+    async function fetchTemplates() {
+      try {
+        const supabase = createClient();
+        const { data: templatesData, error } = await supabase
+          .from('stage_templates')
+          .select('*')
+          .order('is_system_default', { ascending: false });
+
+        if (error) throw error;
+
+        const formattedTemplates: StageTemplate[] = (templatesData || []).map(template => ({
+          id: template.id,
+          name: template.name,
+          description: template.description,
+          stages: Array.isArray(template.stages) ? template.stages as JobStage[] : [],
+          is_system_default: template.is_system_default
+        }));
+
+        setTemplates(formattedTemplates);
+
+        // Auto-select the default template and set initial stages
+        const defaultTemplate = formattedTemplates.find(t => t.is_system_default);
+        if (defaultTemplate && value.length === 0) {
+          setSelectedTemplate(defaultTemplate.id);
+          onChange(defaultTemplate.stages);
+        }
+      } catch (error) {
+        console.error("Error fetching stage templates:", error);
+        toast.error("Failed to load stage templates");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchTemplates();
+  }, []);
+
+  const handleTemplateChange = (templateId: string) => {
+    const template = templates.find(t => t.id === templateId);
+    if (template) {
+      setSelectedTemplate(templateId);
+      onChange(template.stages);
+      setShowCustomize(false);
+    }
+  };
+
+  const addStage = () => {
+    const newStage: JobStage = {
+      name: "",
+      description: "",
+      order: value.length + 1
+    };
+    onChange([...value, newStage]);
+  };
+
+  const updateStage = (index: number, field: keyof JobStage, newValue: string | number) => {
+    const updated = value.map((stage, i) => 
+      i === index ? { ...stage, [field]: newValue } : stage
+    );
+    onChange(updated);
+  };
+
+  const removeStage = (index: number) => {
+    const updated = value.filter((_, i) => i !== index)
+      .map((stage, i) => ({ ...stage, order: i + 1 }));
+    onChange(updated);
+  };
+
+  const moveStage = (index: number, direction: 'up' | 'down') => {
+    if (
+      (direction === 'up' && index === 0) || 
+      (direction === 'down' && index === value.length - 1)
+    ) {
+      return;
+    }
+
+    const updated = [...value];
+    const swapIndex = direction === 'up' ? index - 1 : index + 1;
+    
+    [updated[index], updated[swapIndex]] = [updated[swapIndex], updated[index]];
+    
+    // Update order numbers
+    updated.forEach((stage, i) => {
+      stage.order = i + 1;
+    });
+    
+    onChange(updated);
+  };
+
+  const resetToDefault = () => {
+    const defaultTemplate = templates.find(t => t.is_system_default);
+    if (defaultTemplate) {
+      setSelectedTemplate(defaultTemplate.id);
+      onChange(defaultTemplate.stages);
+      setShowCustomize(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Hiring Stages</CardTitle>
+          <CardDescription>Loading stage templates...</CardDescription>
+        </CardHeader>
+      </Card>
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Hiring Stages</CardTitle>
+        <CardDescription>
+          Configure the stages candidates will go through during the hiring process
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        {/* Template Selector */}
+        <div className="space-y-2">
+          <Label>Use Template</Label>
+          <Select value={selectedTemplate} onValueChange={handleTemplateChange}>
+            <SelectTrigger>
+              <SelectValue placeholder="Choose a stage template" />
+            </SelectTrigger>
+            <SelectContent>
+              {templates.map((template) => (
+                <SelectItem key={template.id} value={template.id}>
+                  <div className="flex items-center gap-2">
+                    {template.name}
+                    {template.is_system_default && (
+                      <Badge variant="secondary" className="text-xs">Default</Badge>
+                    )}
+                  </div>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {selectedTemplate && (
+            <p className="text-sm text-muted-foreground">
+              {templates.find(t => t.id === selectedTemplate)?.description}
+            </p>
+          )}
+        </div>
+
+        {/* Stage Preview */}
+        {value.length > 0 && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <Label>Stages Preview ({value.length} stages)</Label>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowCustomize(!showCustomize)}
+                >
+                  {showCustomize ? "Hide Customization" : "Customize Stages"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={resetToDefault}
+                >
+                  <RotateCcw className="h-4 w-4 mr-1" />
+                  Reset to Default
+                </Button>
+              </div>
+            </div>
+            
+            <div className="flex flex-wrap gap-2">
+              {value.map((stage, index) => (
+                <Badge key={index} variant="outline" className="text-sm">
+                  {index + 1}. {stage.name || `Stage ${index + 1}`}
+                </Badge>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Stage Customization */}
+        {showCustomize && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <Label>Custom Stages</Label>
+              <Button type="button" variant="outline" size="sm" onClick={addStage}>
+                <Plus className="h-4 w-4 mr-1" />
+                Add Stage
+              </Button>
+            </div>
+
+            <div className="space-y-3">
+              {value.map((stage, index) => (
+                <Card key={index} className="p-4">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <Badge variant="secondary">{index + 1}</Badge>
+                      <div className="flex items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => moveStage(index, 'up')}
+                          disabled={index === 0}
+                        >
+                          <ArrowUp className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => moveStage(index, 'down')}
+                          disabled={index === value.length - 1}
+                        >
+                          <ArrowDown className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => removeStage(index)}
+                          className="text-destructive hover:text-destructive"
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <Label className="text-xs">Stage Name *</Label>
+                        <Input
+                          placeholder="e.g. Phone Screening"
+                          value={stage.name}
+                          onChange={(e) => updateStage(index, 'name', e.target.value)}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">Description</Label>
+                        <Input
+                          placeholder="Brief description of this stage"
+                          value={stage.description}
+                          onChange={(e) => updateStage(index, 'description', e.target.value)}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </Card>
+              ))}
+            </div>
+
+            {value.length === 0 && (
+              <div className="text-center py-8 text-muted-foreground">
+                <p>No stages configured. Add a stage to get started.</p>
+              </div>
+            )}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
