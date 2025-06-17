@@ -116,6 +116,7 @@ export async function submitApplication(formData: FormData) {
             .from('applications')
             .insert([{
                 job_id,
+                organization_id: job.organization_id,
                 applicant_name,
                 applicant_email,
                 status: 'submitted'
@@ -137,6 +138,7 @@ export async function submitApplication(formData: FormData) {
                 .from('documents')
                 .insert({
                     application_id: application.id,
+                    organization_id: job.organization_id,
                     file_name: resumeFile!.name,
                     file_path: uploadedFileUrl,
                     document_type: documentType
