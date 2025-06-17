@@ -6,7 +6,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { createClient } from "@/lib/supabase/client";
-import { Organization, OrganizationLocation, OrganizationDepartment } from "@/lib/types/database";
+import { Tables } from "@/lib/types/supabase";
 
 // UI Components
 import { Button } from "@/components/ui/button";
@@ -55,10 +55,10 @@ const jobTypes = [
 // Form validation schema
 const jobFormSchema = z.object({
   title: z.string().min(1, "Job title is required").max(100, "Job title must be less than 100 characters"),
-  location: z.string().optional(),
+  location_id: z.string().min(1, "Location is required"),
   job_type: z.string().min(1, "Job type is required"),
   description: z.string().min(10, "Job description must be at least 10 characters").max(5000, "Job description must be less than 5000 characters"),
-  department: z.string().optional(),
+  department_id: z.string().min(1, "Department is required"),
   publishImmediately: z.boolean(),
   autoRunAI: z.boolean(),
   aiSystemPrompt: z.string().optional(),
@@ -69,18 +69,18 @@ type JobFormValues = z.infer<typeof jobFormSchema>;
 export default function NewJobPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
-  const [organization, setOrganization] = useState<Organization | null>(null);
-  const [locations, setLocations] = useState<OrganizationLocation[]>([]);
-  const [departments, setDepartments] = useState<OrganizationDepartment[]>([]);
+  const [organization, setOrganization] = useState<Tables<"organizations"> | null>(null);
+  const [locations, setLocations] = useState<Tables<"organization_locations">[]>([]);
+  const [departments, setDepartments] = useState<Tables<"organization_departments">[]>([]);
 
   const form = useForm<JobFormValues>({
     resolver: zodResolver(jobFormSchema),
     defaultValues: {
       title: "",
-      location: "",
+      location_id: "",
       job_type: "Full time",
       description: "",
-      department: "",
+      department_id: "",
       publishImmediately: false,
       autoRunAI: false,
       aiSystemPrompt: "",
@@ -162,10 +162,10 @@ export default function NewJobPage() {
         .from('jobs')
         .insert([{
           title: values.title,
-          location: values.location || null,
+          location_id: values.location_id,
           job_type: values.job_type,
           description: values.description,
-          department: values.department || null,
+          department_id: values.department_id,
           organization_id: organization.id,
           status: values.publishImmediately ? 'published' : 'draft',
           published_at: values.publishImmediately ? new Date().toISOString() : null,
@@ -298,10 +298,10 @@ export default function NewJobPage() {
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <FormField
                     control={form.control}
-                    name="location"
+                    name="location_id"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Location</FormLabel>
+                        <FormLabel>Location *</FormLabel>
                         {locations.length > 0 ? (
                           <Select onValueChange={field.onChange} value={field.value}>
                             <FormControl>
@@ -311,7 +311,7 @@ export default function NewJobPage() {
                             </FormControl>
                             <SelectContent>
                               {locations.map((location) => (
-                                <SelectItem key={location.id} value={location.name}>
+                                <SelectItem key={location.id} value={location.id}>
                                   {location.name}
                                 </SelectItem>
                               ))}
@@ -338,7 +338,7 @@ export default function NewJobPage() {
                     name="job_type"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Job Type</FormLabel>
+                        <FormLabel>Job Type *</FormLabel>
                         <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger>
@@ -361,10 +361,10 @@ export default function NewJobPage() {
 
                 <FormField
                   control={form.control}
-                  name="department"
+                  name="department_id"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Department</FormLabel>
+                      <FormLabel>Department *</FormLabel>
                       {departments.length > 0 ? (
                         <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
@@ -374,7 +374,7 @@ export default function NewJobPage() {
                           </FormControl>
                           <SelectContent>
                             {departments.map((department) => (
-                              <SelectItem key={department.id} value={department.name}>
+                              <SelectItem key={department.id} value={department.id}>
                                 {department.name}
                               </SelectItem>
                             ))}
