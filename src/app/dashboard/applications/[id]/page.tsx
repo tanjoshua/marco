@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import ApplicationDetailClient from "./client";
+import ApplicationDetailClient from "./content";
 
 interface ApplicationDetailPageProps {
   params: Promise<{ id: string }>;

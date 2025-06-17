@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Job, Application, Organization } from "@/lib/types/database";
 
@@ -43,6 +44,7 @@ interface JobDetailClientProps {
 export default function JobDetailClient({ job: initialJob, organization, applications: initialApplications }: JobDetailClientProps) {
     const [job, setJob] = useState<Job>(initialJob);
     const [applications] = useState<Application[]>(initialApplications);
+    const router = useRouter();
 
     const handlePublishJob = async () => {
         try {
@@ -374,12 +376,11 @@ export default function JobDetailClient({ job: initialJob, organization, applica
                                                     <TableHead>Email</TableHead>
                                                     <TableHead>Status</TableHead>
                                                     <TableHead>Applied</TableHead>
-                                                    <TableHead className="w-[100px]">Actions</TableHead>
                                                 </TableRow>
                                             </TableHeader>
                                             <TableBody>
                                                 {applications.map((app) => (
-                                                    <TableRow key={app.id}>
+                                                    <TableRow key={app.id} onClick={() => router.push(`/dashboard/applications/${app.id}`)} className="cursor-pointer hover:bg-muted/50">
                                                         <TableCell className="font-medium">
                                                             {app.applicant_name}
                                                         </TableCell>
@@ -403,13 +404,6 @@ export default function JobDetailClient({ job: initialJob, organization, applica
                                                             })()}
                                                         </TableCell>
                                                         <TableCell>{formatDate(app.created_at)}</TableCell>
-                                                        <TableCell>
-                                                            <Button variant="ghost" size="sm" asChild>
-                                                                <Link href={`/dashboard/applications/${app.id}`}>
-                                                                    View
-                                                                </Link>
-                                                            </Button>
-                                                        </TableCell>
                                                     </TableRow>
                                                 ))}
                                             </TableBody>
