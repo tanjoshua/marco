@@ -17,27 +17,17 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { 
-  Users, 
-  ChevronRight, 
-  MoreHorizontal, 
+import {
+  Users,
   ArrowRight,
   Mail,
   Calendar,
   Loader2,
-  Brain,
   CheckCircle2,
   AlertCircle,
   Clock,
@@ -130,11 +120,11 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
       all: applications.length,
       "no-stage": applications.filter(app => !app.current_stage_id).length
     };
-    
+
     stages.forEach(stage => {
       counts[stage.id] = applications.filter(app => app.current_stage_id === stage.id).length;
     });
-    
+
     return counts;
   }, [applications, stages]);
 
@@ -166,8 +156,8 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
       if (historyError) throw historyError;
 
       // Update local state
-      setApplications(prev => prev.map(app => 
-        app.id === applicationId 
+      setApplications(prev => prev.map(app =>
+        app.id === applicationId
           ? { ...app, current_stage_id: newStageId, current_stage: stages.find(s => s.id === newStageId) || null }
           : app
       ));
@@ -185,15 +175,6 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
   const selectedStage = selectedStageId === "all" ? null : stages.find(s => s.id === selectedStageId);
   const currentStageCount = stageCounts[selectedStageId] || 0;
 
-  const getInitials = (name: string) => {
-    return name
-      .split(' ')
-      .map(word => word.charAt(0))
-      .join('')
-      .toUpperCase()
-      .slice(0, 2);
-  };
-
   const getAIRecommendationDisplay = (app: Application) => {
     if (app.ai_recommendation_status === 'not_started') {
       return { icon: Clock, color: "text-muted-foreground", label: "Pending AI Review" };
@@ -202,10 +183,10 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
       return { icon: Loader2, color: "text-blue-500", label: "AI Analyzing...", animate: true };
     }
     if (app.ai_recommendation_status === 'completed' && app.application_recommendations) {
-      const rec = Array.isArray(app.application_recommendations) 
-        ? app.application_recommendations[0] 
+      const rec = Array.isArray(app.application_recommendations)
+        ? app.application_recommendations[0]
         : app.application_recommendations;
-      
+
       if (rec?.recommendation === 'move_to_next_stage') {
         return { icon: CheckCircle2, color: "text-green-500", label: "AI Recommends: Advance" };
       }
@@ -288,7 +269,7 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
               {applications.length} total {applications.length === 1 ? "application" : "applications"}
             </Badge>
           </div>
-          
+
           {/* Stage Buttons Row */}
           <div className="flex flex-wrap gap-2">
             {/* All Applications Button */}
@@ -299,8 +280,8 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
               className="flex items-center gap-2"
             >
               <span>All Applications</span>
-              <Badge 
-                variant={selectedStageId === "all" ? "secondary" : "outline"} 
+              <Badge
+                variant={selectedStageId === "all" ? "secondary" : "outline"}
                 className="text-xs"
               >
                 {stageCounts.all}
@@ -320,8 +301,8 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
                   <span className="text-xs opacity-70">{index + 1}.</span>
                   {stage.name}
                 </span>
-                <Badge 
-                  variant={selectedStageId === stage.id ? "secondary" : "outline"} 
+                <Badge
+                  variant={selectedStageId === stage.id ? "secondary" : "outline"}
                   className="text-xs"
                 >
                   {stageCounts[stage.id] || 0}
@@ -338,8 +319,8 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
                 className="flex items-center gap-2"
               >
                 <span>No Stage</span>
-                <Badge 
-                  variant={selectedStageId === "no-stage" ? "secondary" : "outline"} 
+                <Badge
+                  variant={selectedStageId === "no-stage" ? "secondary" : "outline"}
                   className="text-xs"
                 >
                   {stageCounts["no-stage"]}
@@ -389,10 +370,10 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
               const aiRecommendation = getAIRecommendationDisplay(app);
               const IconComponent = aiRecommendation?.icon;
               const nextStage = stages.find(s => s.stage_order === (app.current_stage?.stage_order || 0) + 1);
-              
+
               return (
-                <Card 
-                  key={app.id} 
+                <Card
+                  key={app.id}
                   className="cursor-pointer hover:shadow-md transition-shadow"
                   onClick={() => router.push(`/dashboard/applications/${app.id}`)}
                 >
@@ -426,32 +407,31 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
                         {/* AI Recommendation */}
                         {aiRecommendation && IconComponent && (
                           <div className="flex items-center gap-2 mt-2 p-2 bg-muted/50 rounded-md">
-                            <IconComponent 
-                              className={`h-4 w-4 ${aiRecommendation.color} ${
-                                aiRecommendation.animate ? 'animate-spin' : ''
-                              }`} 
+                            <IconComponent
+                              className={`h-4 w-4 ${aiRecommendation.color} ${aiRecommendation.animate ? 'animate-spin' : ''
+                                }`}
                             />
                             <span className="text-sm font-medium text-muted-foreground">
                               {aiRecommendation.label}
                             </span>
-                            {app.application_recommendations && 
-                             Array.isArray(app.application_recommendations) ? 
-                             app.application_recommendations[0]?.user_accepted_recommendation === false :
-                             app.application_recommendations?.user_accepted_recommendation === false && (
-                              <div className="ml-auto">
-                                <Button 
-                                  size="sm" 
-                                  variant="outline" 
-                                  className="h-7 text-xs"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    // TODO: Implement accept recommendation
-                                  }}
-                                >
-                                  Accept
-                                </Button>
-                              </div>
-                            )}
+                            {app.application_recommendations &&
+                              Array.isArray(app.application_recommendations) ?
+                              app.application_recommendations[0]?.user_accepted_recommendation === false :
+                              app.application_recommendations?.user_accepted_recommendation === false && (
+                                <div className="ml-auto">
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-7 text-xs"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      // TODO: Implement accept recommendation
+                                    }}
+                                  >
+                                    Accept
+                                  </Button>
+                                </div>
+                              )}
                           </div>
                         )}
                       </div>
@@ -460,8 +440,8 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
                       <div className="flex items-center gap-2">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                            <Button 
-                              variant="outline" 
+                            <Button
+                              variant="outline"
                               size="sm"
                               disabled={movingApplication === app.id}
                               className="min-w-[100px]"
@@ -566,8 +546,8 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
           <div className="text-center py-12">
             <Users className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
             <h3 className="text-lg font-medium text-foreground mb-2">
-              {selectedStageId === "all" 
-                ? "No applications yet" 
+              {selectedStageId === "all"
+                ? "No applications yet"
                 : `No applications in ${selectedStage?.name || "this stage"}`}
             </h3>
             <p className="text-sm text-muted-foreground max-w-sm mx-auto">

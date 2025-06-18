@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Job, Application, Organization } from "@/lib/types/database";
 
@@ -22,17 +21,8 @@ import {
     TabsList,
     TabsTrigger,
 } from "@/components/ui/tabs";
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table";
-
 import { toast } from "sonner";
-import { ArrowLeft, PenLine, Globe, Briefcase, Building, Users, Calendar, MapPin, Copy } from 'lucide-react';
+import { ArrowLeft, PenLine, Globe, Briefcase, Building, Calendar, MapPin, Copy } from 'lucide-react';
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import ApplicantStageView from "@/components/applicant-stage-view";
 
@@ -45,7 +35,6 @@ interface JobDetailClientProps {
 export default function JobDetailClient({ job: initialJob, organization, applications: initialApplications }: JobDetailClientProps) {
     const [job, setJob] = useState<Job>(initialJob);
     const [applications] = useState<Application[]>(initialApplications);
-    const router = useRouter();
 
     const handlePublishJob = async () => {
         try {
@@ -357,9 +346,9 @@ export default function JobDetailClient({ job: initialJob, organization, applica
 
                     <TabsContent value="applications" className="space-y-6">
                         {/* Stage-based Application View */}
-                        <ApplicantStageView 
-                            jobId={job.id} 
-                            organizationId={organization.id} 
+                        <ApplicantStageView
+                            jobId={job.id}
+                            organizationId={organization.id}
                         />
                     </TabsContent>
                 </Tabs>

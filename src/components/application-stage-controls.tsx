@@ -2,10 +2,10 @@
 
 import { useState, useEffect } from "react";
 import { Tables } from "@/lib/types/supabase";
-import { 
-  moveApplicationToStage, 
-  getJobStages, 
-  getApplicationStageHistory 
+import {
+  moveApplicationToStage,
+  getJobStages,
+  getApplicationStageHistory
 } from "@/lib/actions/stage-actions";
 
 // UI Components
@@ -28,10 +28,9 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { 
-  ArrowRight, 
-  Clock, 
-  User, 
+import {
+  ArrowRight,
+  Clock,
   MessageSquare,
   CheckCircle2,
   Loader2
@@ -58,10 +57,10 @@ interface ApplicationStageControlsProps {
   onStageChange?: () => void;
 }
 
-export default function ApplicationStageControls({ 
-  application, 
+export default function ApplicationStageControls({
+  application,
   currentStage,
-  onStageChange 
+  onStageChange
 }: ApplicationStageControlsProps) {
   const [stages, setStages] = useState<JobStage[]>([]);
   const [stageHistory, setStageHistory] = useState<StageHistoryEntry[]>([]);
@@ -85,8 +84,8 @@ export default function ApplicationStageControls({
         }
 
         // Fetch stage history
-        const historyResult = await getApplicationStageHistory({ 
-          applicationId: application.id 
+        const historyResult = await getApplicationStageHistory({
+          applicationId: application.id
         });
         if (historyResult.success && historyResult.history) {
           setStageHistory(historyResult.history);
@@ -120,10 +119,10 @@ export default function ApplicationStageControls({
         toast.success(result.message);
         setSelectedStageId("");
         setNotes("");
-        
+
         // Refresh stage history
-        const historyResult = await getApplicationStageHistory({ 
-          applicationId: application.id 
+        const historyResult = await getApplicationStageHistory({
+          applicationId: application.id
         });
         if (historyResult.success && historyResult.history) {
           setStageHistory(historyResult.history);
@@ -142,12 +141,12 @@ export default function ApplicationStageControls({
     }
   };
 
-  const nextStage = currentStage ? 
-    stages.find(s => s.stage_order === currentStage.stage_order + 1) : 
+  const nextStage = currentStage ?
+    stages.find(s => s.stage_order === currentStage.stage_order + 1) :
     stages[0];
 
-  const prevStage = currentStage ? 
-    stages.find(s => s.stage_order === currentStage.stage_order - 1) : 
+  const prevStage = currentStage ?
+    stages.find(s => s.stage_order === currentStage.stage_order - 1) :
     null;
 
   if (loading) {
@@ -168,7 +167,7 @@ export default function ApplicationStageControls({
         <CardHeader>
           <CardTitle>Current Stage</CardTitle>
           <CardDescription>
-            Manage this application's progress through the hiring process
+            Manage this application&apos;s progress through the hiring process
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -189,7 +188,7 @@ export default function ApplicationStageControls({
               <div>
                 <h4 className="font-medium">No Stage Assigned</h4>
                 <p className="text-sm text-muted-foreground">
-                  This application hasn't been assigned to a stage yet
+                  This application hasn&apos;t been assigned to a stage yet
                 </p>
               </div>
               <Badge variant="secondary">Unassigned</Badge>
@@ -216,7 +215,7 @@ export default function ApplicationStageControls({
                 Move to {nextStage.name}
               </Button>
             )}
-            
+
             {prevStage && (
               <Button
                 variant="outline"
@@ -251,8 +250,8 @@ export default function ApplicationStageControls({
               </SelectTrigger>
               <SelectContent>
                 {stages.map((stage) => (
-                  <SelectItem 
-                    key={stage.id} 
+                  <SelectItem
+                    key={stage.id}
                     value={stage.id}
                     disabled={stage.id === application.current_stage_id}
                   >
@@ -278,7 +277,7 @@ export default function ApplicationStageControls({
             />
           </div>
 
-          <Button 
+          <Button
             onClick={handleStageMove}
             disabled={!selectedStageId || moving}
             className="w-full"
@@ -304,7 +303,7 @@ export default function ApplicationStageControls({
           <CardHeader>
             <CardTitle>Stage History</CardTitle>
             <CardDescription>
-              Track this application's progress through different stages
+              Track this application&apos;s progress through different stages
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -324,21 +323,21 @@ export default function ApplicationStageControls({
                           {new Date(entry.created_at).toLocaleDateString()}
                         </Badge>
                       </div>
-                      
+
                       {entry.notes && (
                         <div className="flex items-start gap-2 text-sm text-muted-foreground">
                           <MessageSquare className="h-3 w-3 mt-0.5 flex-shrink-0" />
                           <span>{entry.notes}</span>
                         </div>
                       )}
-                      
+
                       <div className="flex items-center gap-1 text-xs text-muted-foreground">
                         <Clock className="h-3 w-3" />
                         <span>{new Date(entry.created_at).toLocaleString()}</span>
                       </div>
                     </div>
                   </div>
-                  
+
                   {index < stageHistory.length - 1 && (
                     <Separator className="ml-6 mt-4" />
                   )}

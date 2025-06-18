@@ -53,13 +53,6 @@ const jobTypes = [
   "Remote",
 ];
 
-// Define stage type
-interface JobStage {
-  name: string;
-  description: string;
-  order: number;
-}
-
 // Form validation schema
 const jobFormSchema = z.object({
   title: z.string().min(1, "Job title is required").max(100, "Job title must be less than 100 characters"),

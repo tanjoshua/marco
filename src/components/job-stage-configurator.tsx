@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { Tables } from "@/lib/types/supabase";
 
 // UI Components
 import { Button } from "@/components/ui/button";
@@ -14,7 +13,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+
 import {
   Select,
   SelectContent,
@@ -24,11 +23,10 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
-import { 
-  Plus, 
-  X, 
-  GripVertical, 
-  ArrowUp, 
+import {
+  Plus,
+  X,
+  ArrowUp,
   ArrowDown,
   RotateCcw
 } from "lucide-react";
@@ -95,7 +93,7 @@ export default function JobStageConfigurator({ value, onChange }: JobStageConfig
     }
 
     fetchTemplates();
-  }, []);
+  }, [value.length, onChange]);
 
   const handleTemplateChange = (templateId: string) => {
     const template = templates.find(t => t.id === templateId);
@@ -116,7 +114,7 @@ export default function JobStageConfigurator({ value, onChange }: JobStageConfig
   };
 
   const updateStage = (index: number, field: keyof JobStage, newValue: string | number) => {
-    const updated = value.map((stage, i) => 
+    const updated = value.map((stage, i) =>
       i === index ? { ...stage, [field]: newValue } : stage
     );
     onChange(updated);
@@ -130,7 +128,7 @@ export default function JobStageConfigurator({ value, onChange }: JobStageConfig
 
   const moveStage = (index: number, direction: 'up' | 'down') => {
     if (
-      (direction === 'up' && index === 0) || 
+      (direction === 'up' && index === 0) ||
       (direction === 'down' && index === value.length - 1)
     ) {
       return;
@@ -138,14 +136,14 @@ export default function JobStageConfigurator({ value, onChange }: JobStageConfig
 
     const updated = [...value];
     const swapIndex = direction === 'up' ? index - 1 : index + 1;
-    
+
     [updated[index], updated[swapIndex]] = [updated[swapIndex], updated[index]];
-    
+
     // Update order numbers
     updated.forEach((stage, i) => {
       stage.order = i + 1;
     });
-    
+
     onChange(updated);
   };
 
@@ -230,7 +228,7 @@ export default function JobStageConfigurator({ value, onChange }: JobStageConfig
                 </Button>
               </div>
             </div>
-            
+
             <div className="flex flex-wrap gap-2">
               {value.map((stage, index) => (
                 <Badge key={index} variant="outline" className="text-sm">

@@ -45,7 +45,7 @@ export async function moveApplicationToStage({
       .from('users_organizations')
       .select('organization_id')
       .eq('user_id', session.user.id)
-      .eq('organization_id', application.jobs.organization_id)
+      .eq('organization_id', (application.jobs as any).organization_id)
       .single();
 
     if (!userOrg) {
@@ -83,7 +83,7 @@ export async function moveApplicationToStage({
       .insert({
         application_id: applicationId,
         job_stage_id: newStageId,
-        organization_id: application.jobs.organization_id,
+        organization_id: (application.jobs as any).organization_id,
         moved_by_user_id: session.user.id,
         notes: notes || `Moved to ${targetStage.name}`
       });
@@ -130,7 +130,7 @@ export async function getApplicationStageHistory({
       .from('applications')
       .select(`
         id,
-        jobs:job_id (
+        jobs!inner (
           organization_id
         )
       `)
@@ -146,7 +146,7 @@ export async function getApplicationStageHistory({
       .from('users_organizations')
       .select('organization_id')
       .eq('user_id', session.user.id)
-      .eq('organization_id', application.jobs.organization_id)
+      .eq('organization_id', (application.jobs as any).organization_id)
       .single();
 
     if (!userOrg) {
