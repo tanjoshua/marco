@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { JobStage, StageTemplate } from "@/lib/services/stage-service";
 
 // UI Components
 import { Button } from "@/components/ui/button";
@@ -30,70 +30,32 @@ import {
   ArrowDown,
   RotateCcw
 } from "lucide-react";
-import { toast } from "sonner";
 
-interface JobStage {
-  name: string;
-  description: string;
-  order: number;
-}
 
-interface StageTemplate {
-  id: string;
-  name: string;
-  description: string | null;
-  stages: JobStage[];
-  is_system_default: boolean | null;
-}
+
 
 interface JobStageConfiguratorProps {
   value: JobStage[];
   onChange: (stages: JobStage[]) => void;
+  templates: StageTemplate[];
 }
 
-export default function JobStageConfigurator({ value, onChange }: JobStageConfiguratorProps) {
-  const [templates, setTemplates] = useState<StageTemplate[]>([]);
+export default function JobStageConfigurator({ value, onChange, templates }: JobStageConfiguratorProps) {
   const [selectedTemplate, setSelectedTemplate] = useState<string>("");
-  const [loading, setLoading] = useState(true);
   const [showCustomize, setShowCustomize] = useState(false);
 
+
+
+  // Auto-select default template when templates are loaded and no stages are set
   useEffect(() => {
-    async function fetchTemplates() {
-      try {
-        const supabase = createClient();
-        const { data: templatesData, error } = await supabase
-          .from('stage_templates')
-          .select('*')
-          .order('is_system_default', { ascending: false });
-
-        if (error) throw error;
-
-        const formattedTemplates: StageTemplate[] = (templatesData || []).map(template => ({
-          id: template.id,
-          name: template.name,
-          description: template.description,
-          stages: Array.isArray(template.stages) ? template.stages as JobStage[] : [],
-          is_system_default: template.is_system_default
-        }));
-
-        setTemplates(formattedTemplates);
-
-        // Auto-select the default template and set initial stages
-        const defaultTemplate = formattedTemplates.find(t => t.is_system_default);
-        if (defaultTemplate && value.length === 0) {
-          setSelectedTemplate(defaultTemplate.id);
-          onChange(defaultTemplate.stages);
-        }
-      } catch (error) {
-        console.error("Error fetching stage templates:", error);
-        toast.error("Failed to load stage templates");
-      } finally {
-        setLoading(false);
+    if (templates.length > 0 && value.length === 0 && selectedTemplate === "") {
+      const defaultTemplate = templates.find(t => t.is_system_default);
+      if (defaultTemplate) {
+        setSelectedTemplate(defaultTemplate.id);
+        onChange(defaultTemplate.stages);
       }
     }
-
-    fetchTemplates();
-  }, [value.length, onChange]);
+  }, [templates, value.length, selectedTemplate, onChange]);
 
   const handleTemplateChange = (templateId: string) => {
     const template = templates.find(t => t.id === templateId);
@@ -156,16 +118,7 @@ export default function JobStageConfigurator({ value, onChange }: JobStageConfig
     }
   };
 
-  if (loading) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Hiring Stages</CardTitle>
-          <CardDescription>Loading stage templates...</CardDescription>
-        </CardHeader>
-      </Card>
-    );
-  }
+
 
   return (
     <Card>
