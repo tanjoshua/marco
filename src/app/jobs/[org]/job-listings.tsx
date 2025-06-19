@@ -5,10 +5,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/components/ui/button"
 import { X } from "lucide-react"
 import Link from "next/link"
-import { Job } from "@/lib/types/database"
+import { JobWithRelations } from "@/lib/types/database"
 
 interface JobListingsProps {
-    jobs: Job[]
+    jobs: JobWithRelations[]
     orgSlug: string
 }
 
@@ -20,14 +20,14 @@ export function JobListings({ jobs, orgSlug }: JobListingsProps) {
     // Get unique values for filters, filtering out null/undefined values
     const departments = useMemo(() => {
         const uniqueDepartments = Array.from(new Set(
-            jobs.map(job => job.department).filter(Boolean)
+            jobs.map(job => job.organization_departments.name).filter(Boolean)
         )).sort()
         return uniqueDepartments as string[]
     }, [jobs])
 
     const locations = useMemo(() => {
         const uniqueLocations = Array.from(new Set(
-            jobs.map(job => job.location).filter(Boolean)
+            jobs.map(job => job.organization_locations.name).filter(Boolean)
         )).sort()
         return uniqueLocations as string[]
     }, [jobs])
@@ -42,8 +42,8 @@ export function JobListings({ jobs, orgSlug }: JobListingsProps) {
     // Filter jobs based on selected filters
     const filteredJobs = useMemo(() => {
         return jobs.filter(job => {
-            const matchesDepartment = selectedDepartment === "all" || job.department === selectedDepartment
-            const matchesLocation = selectedLocation === "all" || job.location === selectedLocation
+            const matchesDepartment = selectedDepartment === "all" || job.organization_departments.name === selectedDepartment
+            const matchesLocation = selectedLocation === "all" || job.organization_locations.name === selectedLocation
             const matchesJobType = selectedJobType === "all" || job.job_type === selectedJobType
 
             return matchesDepartment && matchesLocation && matchesJobType
@@ -53,19 +53,19 @@ export function JobListings({ jobs, orgSlug }: JobListingsProps) {
     // Group jobs by department
     const jobsByDepartment = useMemo(() => {
         const grouped = filteredJobs.reduce((acc, job) => {
-            const dept = job.department || 'Other'
+            const dept = job.organization_departments.name || 'Other'
             if (!acc[dept]) {
                 acc[dept] = []
             }
             acc[dept].push(job)
             return acc
-        }, {} as Record<string, Job[]>)
+        }, {} as Record<string, JobWithRelations[]>)
 
         // Sort departments alphabetically
         return Object.keys(grouped).sort().reduce((acc, key) => {
             acc[key] = grouped[key]
             return acc
-        }, {} as Record<string, Job[]>)
+        }, {} as Record<string, JobWithRelations[]>)
     }, [filteredJobs])
 
     // Clear all filters
@@ -168,8 +168,8 @@ export function JobListings({ jobs, orgSlug }: JobListingsProps) {
                             <div className="space-y-3">
                                 {departmentJobs.map((job) => {
                                     const details = [
-                                        job.department,
-                                        job.location,
+                                        job.organization_departments.name,
+                                        job.organization_locations.name,
                                         job.job_type
                                     ].filter(Boolean)
 

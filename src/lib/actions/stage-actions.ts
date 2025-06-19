@@ -3,6 +3,21 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 
+type ApplicationWithJob = {
+  id: string;
+  job_id: string;
+  organization_id: string;
+  applicant_name: string;
+  applicant_email: string;
+  status: string;
+  current_stage_id: string | null;
+  created_at: string;
+  jobs: {
+    id: string;
+    organization_id: string;
+  };
+};
+
 export interface MoveApplicationToStageParams {
   applicationId: string;
   newStageId: string;
@@ -40,12 +55,14 @@ export async function moveApplicationToStage({
       return { error: "Application not found" };
     }
 
+    const typedApplication = application as ApplicationWithJob;
+
     // Verify user has access to this organization
     const { data: userOrg } = await supabase
       .from('users_organizations')
       .select('organization_id')
       .eq('user_id', session.user.id)
-      .eq('organization_id', (application.jobs as any).organization_id)
+      .eq('organization_id', typedApplication.jobs.organization_id)
       .single();
 
     if (!userOrg) {
@@ -83,7 +100,7 @@ export async function moveApplicationToStage({
       .insert({
         application_id: applicationId,
         job_stage_id: newStageId,
-        organization_id: (application.jobs as any).organization_id,
+        organization_id: typedApplication.jobs.organization_id,
         moved_by_user_id: session.user.id,
         notes: notes || `Moved to ${targetStage.name}`
       });
@@ -130,7 +147,7 @@ export async function getApplicationStageHistory({
       .from('applications')
       .select(`
         id,
-        jobs!inner (
+        jobs:job_id (
           organization_id
         )
       `)
@@ -141,12 +158,21 @@ export async function getApplicationStageHistory({
       return { error: "Application not found" };
     }
 
+    const typedApplication = application as unknown as {
+      id: string;
+      jobs: { organization_id: string } | null;
+    };
+
+    if (!typedApplication.jobs) {
+      return { error: "Job not found" };
+    }
+
     // Verify user has access to this organization
     const { data: userOrg } = await supabase
       .from('users_organizations')
       .select('organization_id')
       .eq('user_id', session.user.id)
-      .eq('organization_id', (application.jobs as any).organization_id)
+      .eq('organization_id', typedApplication.jobs.organization_id)
       .single();
 
     if (!userOrg) {

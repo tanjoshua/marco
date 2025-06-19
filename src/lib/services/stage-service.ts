@@ -27,7 +27,13 @@ export async function getStageTemplates(): Promise<StageTemplate[]> {
     return [];
   }
 
-  const formattedTemplates: StageTemplate[] = (templatesData || []).map((template: any) => ({
+  const formattedTemplates: StageTemplate[] = (templatesData || []).map((template: {
+    id: string;
+    name: string;
+    description: string | null;
+    stages: unknown;
+    is_system_default: boolean | null;
+  }) => ({
     id: template.id,
     name: template.name,
     description: template.description,

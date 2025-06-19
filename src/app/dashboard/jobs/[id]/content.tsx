@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { Job, Application, Organization } from "@/lib/types/database";
+import { JobWithRelations, Application, Organization } from "@/lib/types/database";
 
 // UI Components
 import { Button } from "@/components/ui/button";
@@ -27,13 +27,13 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import ApplicantStageView from "@/components/applicant-stage-view";
 
 interface JobDetailClientProps {
-    job: Job;
+    job: JobWithRelations;
     organization: Organization;
     applications: Application[];
 }
 
 export default function JobDetailClient({ job: initialJob, organization, applications: initialApplications }: JobDetailClientProps) {
-    const [job, setJob] = useState<Job>(initialJob);
+    const [job, setJob] = useState<JobWithRelations>(initialJob);
     const [applications] = useState<Application[]>(initialApplications);
 
     const handlePublishJob = async () => {
@@ -245,12 +245,12 @@ export default function JobDetailClient({ job: initialJob, organization, applica
                             </CardHeader>
                             <CardContent>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                                    {job.location && (
+                                    {job.organization_locations && (
                                         <div className="flex items-start gap-3">
                                             <MapPin className="h-5 w-5 text-muted-foreground mt-0.5" />
                                             <div>
                                                 <p className="text-sm font-medium">Location</p>
-                                                <p className="text-sm text-muted-foreground">{job.location}</p>
+                                                <p className="text-sm text-muted-foreground">{job.organization_locations.name}</p>
                                             </div>
                                         </div>
                                     )}
@@ -263,12 +263,12 @@ export default function JobDetailClient({ job: initialJob, organization, applica
                                         </div>
                                     </div>
 
-                                    {job.department && (
+                                    {job.organization_departments && (
                                         <div className="flex items-start gap-3">
                                             <Building className="h-5 w-5 text-muted-foreground mt-0.5" />
                                             <div>
                                                 <p className="text-sm font-medium">Department</p>
-                                                <p className="text-sm text-muted-foreground">{job.department}</p>
+                                                <p className="text-sm text-muted-foreground">{job.organization_departments.name}</p>
                                             </div>
                                         </div>
                                     )}

@@ -40,11 +40,11 @@ export default async function JobPage({ params }: JobPageProps) {
                             <div className="flex items-center gap-4 text-sm text-muted-foreground">
                                 <div className="flex items-center gap-1">
                                     <MapPin className="w-4 h-4" />
-                                    {job.location}
+                                    {job.organization_locations.name}
                                 </div>
                                 <div className="flex items-center gap-1">
                                     <Building2 className="w-4 h-4" />
-                                    {job.department}
+                                    {job.organization_departments.name}
                                 </div>
                                 <div className="flex items-center gap-1">
                                     <Clock className="w-4 h-4" />

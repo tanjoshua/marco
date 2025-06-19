@@ -80,10 +80,10 @@ export default function EditJobClient({ job }: EditJobClientProps) {
         resolver: zodResolver(jobFormSchema),
         defaultValues: {
             title: job.title || "",
-            location: job.location || "",
+            location: job.location_id || "",
             job_type: job.job_type || "Full time",
             description: job.description || "",
-            department: job.department || "",
+            department: job.department_id || "",
             publishImmediately: job.status === 'published',
             autoRunAI: job.ai_recommendation_autorun || false,
             aiSystemPrompt: job.ai_recommendation_system_prompt || "",
@@ -184,10 +184,10 @@ export default function EditJobClient({ job }: EditJobClientProps) {
                 .from('jobs')
                 .update({
                     title: values.title,
-                    location: values.location || null,
+                    location_id: values.location || null,
                     job_type: values.job_type,
                     description: values.description,
-                    department: values.department || null,
+                    department_id: values.department || null,
                     status: values.publishImmediately ? 'published' : 'draft',
                     published_at: values.publishImmediately && job.status !== 'published' ? new Date().toISOString() : (values.publishImmediately ? job.published_at : null),
                     ai_recommendation_autorun: values.autoRunAI,

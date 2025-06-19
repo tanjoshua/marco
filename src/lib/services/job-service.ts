@@ -39,11 +39,21 @@ export async function updateJob(jobId: string, updates: Partial<Job>): Promise<J
   return data as Job;
 }
 
-export async function getJob(jobId: string): Promise<Job | null> {
+export async function getJob(jobId: string): Promise<JobWithRelations | null> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('jobs')
-    .select('*')
+    .select(`
+      *,
+      organization_locations!inner (
+        id,
+        name
+      ),
+      organization_departments!inner (
+        id,
+        name
+      )
+    `)
     .eq('id', jobId)
     .single();
 
@@ -52,7 +62,7 @@ export async function getJob(jobId: string): Promise<Job | null> {
     return null;
   }
 
-  return data as Job;
+  return data as JobWithRelations;
 }
 
 export async function getOrganizationBySlug(organizationSlug: string): Promise<Organization | null> {
@@ -72,7 +82,7 @@ export async function getOrganizationBySlug(organizationSlug: string): Promise<O
   return data as Organization;
 }
 
-export async function getOrganizationJobs(organizationSlug: string): Promise<Job[]> {
+export async function getOrganizationJobs(organizationSlug: string): Promise<JobWithRelations[]> {
   const supabase = await createClient();
 
   // First, get the organization by slug
@@ -87,10 +97,20 @@ export async function getOrganizationJobs(organizationSlug: string): Promise<Job
     return [];
   }
 
-  // Then get jobs for the organization
+  // Then get jobs for the organization with location and department details
   const { data, error } = await supabase
     .from('jobs')
-    .select('*')
+    .select(`
+      *,
+      organization_locations!inner (
+        id,
+        name
+      ),
+      organization_departments!inner (
+        id,
+        name
+      )
+    `)
     .eq('organization_id', orgData.id)
     .order('created_at', { ascending: false });
 
@@ -99,7 +119,7 @@ export async function getOrganizationJobs(organizationSlug: string): Promise<Job
     return [];
   }
 
-  return data as Job[];
+  return data as JobWithRelations[];
 }
 
 export async function publishJob(jobId: string): Promise<boolean> {
@@ -182,7 +202,7 @@ export async function updateApplicationStatus(applicationId: string, status: App
   return true;
 }
 
-export async function getJobWithOrganization(jobId: string): Promise<{ job: Job; organization: Organization } | null> {
+export async function getJobWithOrganization(jobId: string): Promise<{ job: JobWithRelations; organization: Organization } | null> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('jobs')
@@ -193,6 +213,14 @@ export async function getJobWithOrganization(jobId: string): Promise<{ job: Job;
         name,
         slug,
         created_at
+      ),
+      organization_locations!inner (
+        id,
+        name
+      ),
+      organization_departments!inner (
+        id,
+        name
       )
     `)
     .eq('id', jobId)
@@ -204,7 +232,7 @@ export async function getJobWithOrganization(jobId: string): Promise<{ job: Job;
   }
 
   return {
-    job: data as Job,
+    job: data as JobWithRelations,
     organization: data.organizations as Organization
   };
 }

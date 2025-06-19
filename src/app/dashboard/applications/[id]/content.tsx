@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { Application, Job, Document } from "@/lib/types/database";
+import { Application, JobWithRelations, Document } from "@/lib/types/database";
 
 // UI Components
 import { Button } from "@/components/ui/button";
@@ -29,7 +29,7 @@ import { DocumentPreview } from "@/components/ui/document-preview";
 
 interface ApplicationDetailClientProps {
     application: Application;
-    job: Job;
+    job: JobWithRelations;
     documents: Document[];
 }
 
@@ -134,16 +134,16 @@ export default function ApplicationDetailClient({
                             <span className="text-gray-500">Type:</span>
                             <span className="font-medium">{job.job_type}</span>
                         </div>
-                        {job.location && (
+                        {job.organization_locations && (
                             <div className="flex justify-between">
                                 <span className="text-gray-500">Location:</span>
-                                <span className="font-medium">{job.location}</span>
+                                <span className="font-medium">{job.organization_locations.name}</span>
                             </div>
                         )}
-                        {job.department && (
+                        {job.organization_departments && (
                             <div className="flex justify-between">
                                 <span className="text-gray-500">Department:</span>
-                                <span className="font-medium">{job.department}</span>
+                                <span className="font-medium">{job.organization_departments.name}</span>
                             </div>
                         )}
                     </div>
