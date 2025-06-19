@@ -229,38 +229,52 @@ export function JobsClient({ initialJobs, organization }: JobsClientProps) {
                                         <TableCell>
                                             <DropdownMenu>
                                                 <DropdownMenuTrigger asChild>
-                                                    <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        className="h-8 w-8 p-0"
+                                                        onClick={(e) => e.stopPropagation()}
+                                                    >
                                                         <MoreVertical className="h-4 w-4" />
                                                     </Button>
                                                 </DropdownMenuTrigger>
                                                 <DropdownMenuContent align="end">
                                                     <Link href={`/dashboard/jobs/${job.id}`}>
-                                                        <DropdownMenuItem>
+                                                        <DropdownMenuItem onClick={(e) => e.stopPropagation()}>
                                                             <Eye className="h-4 w-4 mr-2" />
                                                             View
                                                         </DropdownMenuItem>
                                                     </Link>
                                                     <Link href={`/dashboard/jobs/${job.id}/edit`}>
-                                                        <DropdownMenuItem>
+                                                        <DropdownMenuItem onClick={(e) => e.stopPropagation()}>
                                                             <PenLine className="h-4 w-4 mr-2" />
                                                             Edit
                                                         </DropdownMenuItem>
                                                     </Link>
                                                     {job.status === 'draft' && (
-                                                        <DropdownMenuItem onClick={() => handlePublishJob(job.id)}>
+                                                        <DropdownMenuItem onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            handlePublishJob(job.id);
+                                                        }}>
                                                             <Check className="h-4 w-4 mr-2" />
                                                             Publish
                                                         </DropdownMenuItem>
                                                     )}
                                                     {job.status === 'published' && (
-                                                        <DropdownMenuItem onClick={() => handleCloseJob(job.id)}>
+                                                        <DropdownMenuItem onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            handleCloseJob(job.id);
+                                                        }}>
                                                             <Check className="h-4 w-4 mr-2" />
                                                             Close
                                                         </DropdownMenuItem>
                                                     )}
                                                     <DropdownMenuItem
                                                         className="text-red-600"
-                                                        onClick={() => handleDeleteJob(job.id)}
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            handleDeleteJob(job.id);
+                                                        }}
                                                     >
                                                         <Trash2 className="h-4 w-4 mr-2" />
                                                         Delete
