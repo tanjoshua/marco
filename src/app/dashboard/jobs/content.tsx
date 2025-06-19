@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { Job, Organization } from "@/lib/types/database";
+import { JobWithRelations, Organization } from "@/lib/types/database";
 
 // UI Components
 import { Button } from "@/components/ui/button";
@@ -37,12 +37,12 @@ import { toast } from "sonner";
 import { Plus, MoreVertical, Check, Eye, PenLine, Trash2 } from "lucide-react";
 
 interface JobsClientProps {
-    initialJobs: Job[];
+    initialJobs: JobWithRelations[];
     organization: Organization | null;
 }
 
 export function JobsClient({ initialJobs, organization }: JobsClientProps) {
-    const [jobs, setJobs] = useState<Job[]>(initialJobs);
+    const [jobs, setJobs] = useState<JobWithRelations[]>(initialJobs);
     const router = useRouter();
 
     const getStatusBadge = (status: string) => {
@@ -218,9 +218,9 @@ export function JobsClient({ initialJobs, organization }: JobsClientProps) {
                                 {jobs.map((job) => (
                                     <TableRow key={job.id} onClick={() => router.push(`/dashboard/jobs/${job.id}`)} className="cursor-pointer hover:bg-muted/50">
                                         <TableCell className="font-medium">{job.title}</TableCell>
-                                        <TableCell>{job.location || "—"}</TableCell>
+                                        <TableCell>{job.organization_locations?.name || "—"}</TableCell>
                                         <TableCell>{job.job_type}</TableCell>
-                                        <TableCell>{job.department || "—"}</TableCell>
+                                        <TableCell>{job.organization_departments?.name || "—"}</TableCell>
                                         <TableCell>{getStatusBadge(job.status)}</TableCell>
                                         <TableCell>{formatDateTime(job.created_at)}</TableCell>
                                         <TableCell>

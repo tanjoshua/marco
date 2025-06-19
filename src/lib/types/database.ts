@@ -31,14 +31,25 @@ export type Job = {
   organization_id: string;
   title: string;
   description: string;
-  location?: string | null;
+  location_id: string;
   job_type: string;
-  department?: string | null;
+  department_id: string;
   status: 'draft' | 'published' | 'closed';
   ai_recommendation_autorun: boolean;
   ai_recommendation_system_prompt?: string | null;
   published_at?: string | null;
   created_at: string;
+};
+
+export type JobWithRelations = Job & {
+  organization_locations: {
+    id: string;
+    name: string;
+  };
+  organization_departments: {
+    id: string;
+    name: string;
+  };
 };
 
 export type Application = {

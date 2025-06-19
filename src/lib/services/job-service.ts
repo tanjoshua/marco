@@ -1,8 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
-import { Job, Application, Organization } from "@/lib/types/database";
+import { Job, JobWithRelations, Application, Organization } from "@/lib/types/database";
 
 export interface JobsPageData {
-  jobs: Job[];
+  jobs: JobWithRelations[];
   organization: Organization | null;
 }
 
@@ -242,10 +242,20 @@ export async function getJobsData(): Promise<JobsPageData> {
       return { jobs: [], organization: null };
     }
 
-    // Get organization's jobs
+    // Get organization's jobs with location and department details
     const { data: jobsData } = await supabase
       .from('jobs')
-      .select('*')
+      .select(`
+        *,
+        organization_locations!inner (
+          id,
+          name
+        ),
+        organization_departments!inner (
+          id,
+          name
+        )
+      `)
       .eq('organization_id', orgData.id)
       .order('created_at', { ascending: false });
 
