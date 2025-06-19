@@ -20,6 +20,14 @@ export async function joinWaitlist(formData: FormData) {
 
         if (error) {
             console.error("Supabase error:", error)
+            
+            // Check if it's a duplicate key error
+            // PostgreSQL error code 23505 is for unique constraint violation
+            if (error.code === "23505" || error.message?.includes("duplicate key")) {
+                return { success: true, message: "You're already on our waitlist! We'll keep you updated." }
+            }
+            
+            // For other errors, return generic error message
             return { error: "Failed to join waitlist. Please try again." }
         }
 
