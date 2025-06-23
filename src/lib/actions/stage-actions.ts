@@ -1,263 +1,232 @@
-"use server";
+'use server'
 
-import { createClient } from "@/lib/supabase/server";
-import { revalidatePath } from "next/cache";
-
-type ApplicationWithJob = {
-  id: string;
-  job_id: string;
-  organization_id: string;
-  applicant_name: string;
-  applicant_email: string;
-  status: string;
-  current_stage_id: string | null;
-  created_at: string;
-  jobs: {
-    id: string;
-    organization_id: string;
-  };
-};
+import { db } from '@/lib/db'
+import { jobs, jobStages } from '@/lib/db/schema/jobs'
+import { applications, applicationStageHistory } from '@/lib/db/schema/applications'
+import { eq, and, asc } from 'drizzle-orm'
+import { revalidatePath } from 'next/cache'
 
 export interface MoveApplicationToStageParams {
-  applicationId: string;
-  newStageId: string;
-  notes?: string;
+  applicationId: string
+  newStageId: string
+  notes?: string
 }
 
 export async function moveApplicationToStage({
   applicationId,
   newStageId,
-  notes = ""
+  notes = ''
 }: MoveApplicationToStageParams) {
   try {
-    const supabase = await createClient();
-
-    // Get current user
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session?.user) {
-      return { error: "Authentication required" };
+    // Get current user and organization from WorkOS
+    const { user, organizationId } = await getUser()
+    if (!user || !organizationId) {
+      return { error: 'Authentication required' }
     }
 
     // Get application details to validate permissions
-    const { data: application, error: appError } = await supabase
-      .from('applications')
-      .select(`
-        *,
-        jobs:job_id (
-          organization_id,
-          id
-        )
-      `)
-      .eq('id', applicationId)
-      .single();
+    const applicationResult = await db
+      .select({
+        id: applications.id,
+        jobId: applications.jobId,
+        organizationId: applications.organizationId,
+      })
+      .from(applications)
+      .where(eq(applications.id, applicationId))
+      .limit(1)
 
-    if (appError || !application) {
-      return { error: "Application not found" };
+    if (applicationResult.length === 0) {
+      return { error: 'Application not found' }
     }
 
-    const typedApplication = application as ApplicationWithJob;
+    const application = applicationResult[0]
 
     // Verify user has access to this organization
-    const { data: userOrg } = await supabase
-      .from('users_organizations')
-      .select('organization_id')
-      .eq('user_id', session.user.id)
-      .eq('organization_id', typedApplication.jobs.organization_id)
-      .single();
-
-    if (!userOrg) {
-      return { error: "Access denied" };
+    if (application.organizationId !== organizationId) {
+      return { error: 'Access denied' }
     }
 
     // Verify the target stage exists and belongs to this job
-    const { data: targetStage, error: stageError } = await supabase
-      .from('job_stages')
-      .select('*')
-      .eq('id', newStageId)
-      .eq('job_id', application.job_id)
-      .single();
+    const targetStageResult = await db
+      .select()
+      .from(jobStages)
+      .where(
+        and(
+          eq(jobStages.id, newStageId),
+          eq(jobStages.jobId, application.jobId)
+        )
+      )
+      .limit(1)
 
-    if (stageError || !targetStage) {
-      return { error: "Invalid stage" };
+    if (targetStageResult.length === 0) {
+      return { error: 'Invalid stage' }
     }
+
+    const targetStage = targetStageResult[0]
 
     // Update application's current stage
-    const { error: updateError } = await supabase
-      .from('applications')
-      .update({ 
-        current_stage_id: newStageId 
-      })
-      .eq('id', applicationId);
-
-    if (updateError) {
-      console.error("Error updating application stage:", updateError);
-      return { error: "Failed to update application stage" };
-    }
+    await db
+      .update(applications)
+      .set({ currentStageId: newStageId })
+      .where(eq(applications.id, applicationId))
 
     // Add entry to stage history
-    const { error: historyError } = await supabase
-      .from('application_stage_history')
-      .insert({
-        application_id: applicationId,
-        job_stage_id: newStageId,
-        organization_id: typedApplication.jobs.organization_id,
-        moved_by_user_id: session.user.id,
-        notes: notes || `Moved to ${targetStage.name}`
-      });
-
-    if (historyError) {
-      console.error("Error creating stage history:", historyError);
+    try {
+      await db
+        .insert(applicationStageHistory)
+        .values({
+          applicationId,
+          jobStageId: newStageId,
+          organizationId: application.organizationId,
+          movedByUserId: user.id,
+          notes: notes || `Moved to ${targetStage.name}`,
+        })
+    } catch (historyError) {
+      console.error('Error creating stage history:', historyError)
       // Don't fail the operation if history fails
     }
 
     // Revalidate relevant pages
-    revalidatePath(`/dashboard/jobs/${application.job_id}`);
-    revalidatePath(`/dashboard/applications/${applicationId}`);
+    revalidatePath(`/dashboard/jobs/${application.jobId}`)
+    revalidatePath(`/dashboard/applications/${applicationId}`)
 
-    return { 
-      success: true, 
+    return {
+      success: true,
       message: `Application moved to ${targetStage.name}`,
-      stage: targetStage
-    };
-
+      stage: targetStage,
+    }
   } catch (error) {
-    console.error("Error in moveApplicationToStage:", error);
-    return { error: "An unexpected error occurred" };
+    console.error('Error in moveApplicationToStage:', error)
+    return { error: 'An unexpected error occurred' }
   }
 }
 
 export interface GetApplicationStageHistoryParams {
-  applicationId: string;
+  applicationId: string
 }
 
 export async function getApplicationStageHistory({
   applicationId
 }: GetApplicationStageHistoryParams) {
   try {
-    const supabase = await createClient();
-
     // Get current user
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session?.user) {
-      return { error: "Authentication required" };
+    const user = await getCurrentUser()
+    if (!user) {
+      return { error: 'Authentication required' }
     }
 
     // Get application to verify permissions
-    const { data: application, error: appError } = await supabase
-      .from('applications')
-      .select(`
-        id,
-        jobs:job_id (
-          organization_id
-        )
-      `)
-      .eq('id', applicationId)
-      .single();
+    const applicationResult = await db
+      .select({
+        id: applications.id,
+        organizationId: jobs.organizationId,
+      })
+      .from(applications)
+      .innerJoin(jobs, eq(applications.jobId, jobs.id))
+      .where(eq(applications.id, applicationId))
+      .limit(1)
 
-    if (appError || !application) {
-      return { error: "Application not found" };
+    if (applicationResult.length === 0) {
+      return { error: 'Application not found' }
     }
 
-    const typedApplication = application as unknown as {
-      id: string;
-      jobs: { organization_id: string } | null;
-    };
-
-    if (!typedApplication.jobs) {
-      return { error: "Job not found" };
-    }
+    const application = applicationResult[0]
 
     // Verify user has access to this organization
-    const { data: userOrg } = await supabase
-      .from('users_organizations')
-      .select('organization_id')
-      .eq('user_id', session.user.id)
-      .eq('organization_id', typedApplication.jobs.organization_id)
-      .single();
+    const userOrgResult = await db
+      .select({ organizationId: usersOrganizations.organizationId })
+      .from(usersOrganizations)
+      .where(
+        and(
+          eq(usersOrganizations.userId, user.id),
+          eq(usersOrganizations.organizationId, application.organizationId)
+        )
+      )
+      .limit(1)
 
-    if (!userOrg) {
-      return { error: "Access denied" };
+    if (userOrgResult.length === 0) {
+      return { error: 'Access denied' }
     }
 
     // Get stage history
-    const { data: history, error: historyError } = await supabase
-      .from('application_stage_history')
-      .select(`
-        *,
-        job_stages:job_stage_id (
-          name,
-          description
-        )
-      `)
-      .eq('application_id', applicationId)
-      .order('created_at', { ascending: true });
+    const history = await db
+      .select({
+        id: applicationStageHistory.id,
+        applicationId: applicationStageHistory.applicationId,
+        jobStageId: applicationStageHistory.jobStageId,
+        organizationId: applicationStageHistory.organizationId,
+        movedByUserId: applicationStageHistory.movedByUserId,
+        notes: applicationStageHistory.notes,
+        createdAt: applicationStageHistory.createdAt,
+        stageName: jobStages.name,
+        stageDescription: jobStages.description,
+      })
+      .from(applicationStageHistory)
+      .innerJoin(jobStages, eq(applicationStageHistory.jobStageId, jobStages.id))
+      .where(eq(applicationStageHistory.applicationId, applicationId))
+      .orderBy(asc(applicationStageHistory.createdAt))
 
-    if (historyError) {
-      console.error("Error fetching stage history:", historyError);
-      return { error: "Failed to fetch stage history" };
-    }
-
-    return { success: true, history: history || [] };
-
+    return { success: true, history }
   } catch (error) {
-    console.error("Error in getApplicationStageHistory:", error);
-    return { error: "An unexpected error occurred" };
+    console.error('Error in getApplicationStageHistory:', error)
+    return { error: 'An unexpected error occurred' }
   }
 }
 
 export interface GetJobStagesParams {
-  jobId: string;
+  jobId: string
 }
 
 export async function getJobStages({ jobId }: GetJobStagesParams) {
   try {
-    const supabase = await createClient();
-
     // Get current user
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session?.user) {
-      return { error: "Authentication required" };
+    const user = await getCurrentUser()
+    if (!user) {
+      return { error: 'Authentication required' }
     }
 
     // Get job to verify permissions
-    const { data: job, error: jobError } = await supabase
-      .from('jobs')
-      .select('id, organization_id')
-      .eq('id', jobId)
-      .single();
+    const jobResult = await db
+      .select({
+        id: jobs.id,
+        organizationId: jobs.organizationId,
+      })
+      .from(jobs)
+      .where(eq(jobs.id, jobId))
+      .limit(1)
 
-    if (jobError || !job) {
-      return { error: "Job not found" };
+    if (jobResult.length === 0) {
+      return { error: 'Job not found' }
     }
 
-    // Verify user has access to this organization
-    const { data: userOrg } = await supabase
-      .from('users_organizations')
-      .select('organization_id')
-      .eq('user_id', session.user.id)
-      .eq('organization_id', job.organization_id)
-      .single();
+    const job = jobResult[0]
 
-    if (!userOrg) {
-      return { error: "Access denied" };
+    // Verify user has access to this organization
+    const userOrgResult = await db
+      .select({ organizationId: usersOrganizations.organizationId })
+      .from(usersOrganizations)
+      .where(
+        and(
+          eq(usersOrganizations.userId, user.id),
+          eq(usersOrganizations.organizationId, job.organizationId)
+        )
+      )
+      .limit(1)
+
+    if (userOrgResult.length === 0) {
+      return { error: 'Access denied' }
     }
 
     // Get job stages
-    const { data: stages, error: stagesError } = await supabase
-      .from('job_stages')
-      .select('*')
-      .eq('job_id', jobId)
-      .order('stage_order');
+    const stages = await db
+      .select()
+      .from(jobStages)
+      .where(eq(jobStages.jobId, jobId))
+      .orderBy(asc(jobStages.stageOrder))
 
-    if (stagesError) {
-      console.error("Error fetching job stages:", stagesError);
-      return { error: "Failed to fetch job stages" };
-    }
-
-    return { success: true, stages: stages || [] };
-
+    return { success: true, stages }
   } catch (error) {
-    console.error("Error in getJobStages:", error);
-    return { error: "An unexpected error occurred" };
+    console.error('Error in getJobStages:', error)
+    return { error: 'An unexpected error occurred' }
   }
 }

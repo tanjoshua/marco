@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
 import { Tables } from "@/lib/types/supabase";
 
 // UI Components
@@ -131,39 +130,39 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
   // Move application to different stage
   const moveApplication = async (applicationId: string, newStageId: string) => {
     try {
-      setMovingApplication(applicationId);
-      const supabase = createClient();
+      // setMovingApplication(applicationId);
+      // const supabase = createClient();
 
-      // Update application's current stage
-      const { error: updateError } = await supabase
-        .from('applications')
-        .update({ current_stage_id: newStageId })
-        .eq('id', applicationId);
+      // // Update application's current stage
+      // const { error: updateError } = await supabase
+      //   .from('applications')
+      //   .update({ current_stage_id: newStageId })
+      //   .eq('id', applicationId);
 
-      if (updateError) throw updateError;
+      // if (updateError) throw updateError;
 
-      // Add to stage history
-      const { error: historyError } = await supabase
-        .from('application_stage_history')
-        .insert({
-          application_id: applicationId,
-          job_stage_id: newStageId,
-          organization_id: organizationId,
-          moved_by_user_id: (await supabase.auth.getSession()).data.session?.user.id,
-          notes: 'Moved via dashboard'
-        });
+      // // Add to stage history
+      // const { error: historyError } = await supabase
+      //   .from('application_stage_history')
+      //   .insert({
+      //     application_id: applicationId,
+      //     job_stage_id: newStageId,
+      //     organization_id: organizationId,
+      //     moved_by_user_id: (await supabase.auth.getSession()).data.session?.user.id,
+      //     notes: 'Moved via dashboard'
+      //   });
 
-      if (historyError) throw historyError;
+      // if (historyError) throw historyError;
 
-      // Update local state
-      setApplications(prev => prev.map(app =>
-        app.id === applicationId
-          ? { ...app, current_stage_id: newStageId, current_stage: stages.find(s => s.id === newStageId) || null }
-          : app
-      ));
+      // // Update local state
+      // setApplications(prev => prev.map(app =>
+      //   app.id === applicationId
+      //     ? { ...app, current_stage_id: newStageId, current_stage: stages.find(s => s.id === newStageId) || null }
+      //     : app
+      // ));
 
-      const targetStage = stages.find(s => s.id === newStageId);
-      toast.success(`Application moved to ${targetStage?.name || 'selected stage'}`);
+      // const targetStage = stages.find(s => s.id === newStageId);
+      // toast.success(`Application moved to ${targetStage?.name || 'selected stage'}`);
     } catch (error) {
       console.error("Error moving application:", error);
       toast.error("Failed to move application");

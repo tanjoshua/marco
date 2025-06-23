@@ -1,298 +1,214 @@
-import { createClient } from "@/lib/supabase/server";
-import { Job, JobWithRelations, Application, Organization } from "@/lib/types/database";
+import { db } from '@/lib/db'
+import { jobs, type Job, type NewJob } from '@/lib/db/schema/jobs'
+import { organizationLocations, organizationDepartments } from '@/lib/db/schema/organization'
+import { applications, type Application, type NewApplication } from '@/lib/db/schema/applications'
+import { eq, desc } from 'drizzle-orm'
 
-export interface JobsPageData {
-  jobs: JobWithRelations[];
-  organization: Organization | null;
+export interface JobWithRelations extends Job {
+  location: {
+    id: string
+    name: string
+  }
+  department: {
+    id: string
+    name: string
+  }
 }
 
-export async function createJob(job: Omit<Job, 'id' | 'created_at' | 'updated_at'>): Promise<Job | null> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('jobs')
-    .insert([job])
-    .select()
-    .single();
 
-  if (error || !data) {
-    console.error("Error creating job:", error);
-    return null;
+export async function createJob(jobData: Omit<NewJob, 'id' | 'createdAt'>): Promise<Job | null> {
+  try {
+    const [newJob] = await db.insert(jobs).values(jobData).returning()
+    return newJob
+  } catch (error) {
+    console.error('Error creating job:', error)
+    return null
   }
-
-  return data as Job;
 }
 
 export async function updateJob(jobId: string, updates: Partial<Job>): Promise<Job | null> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('jobs')
-    .update(updates)
-    .eq('id', jobId)
-    .select()
-    .single();
-
-  if (error || !data) {
-    console.error("Error updating job:", error);
-    return null;
+  try {
+    const [updatedJob] = await db
+      .update(jobs)
+      .set(updates)
+      .where(eq(jobs.id, jobId))
+      .returning()
+    
+    return updatedJob || null
+  } catch (error) {
+    console.error('Error updating job:', error)
+    return null
   }
-
-  return data as Job;
 }
 
 export async function getJob(jobId: string): Promise<JobWithRelations | null> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('jobs')
-    .select(`
-      *,
-      organization_locations!inner (
-        id,
-        name
-      ),
-      organization_departments!inner (
-        id,
-        name
-      )
-    `)
-    .eq('id', jobId)
-    .single();
+  try {
+    const result = await db
+      .select({
+        id: jobs.id,
+        organizationId: jobs.organizationId,
+        title: jobs.title,
+        description: jobs.description,
+        locationId: jobs.locationId,
+        departmentId: jobs.departmentId,
+        jobType: jobs.jobType,
+        status: jobs.status,
+        aiRecommendationAutorun: jobs.aiRecommendationAutorun,
+        aiRecommendationSystemPrompt: jobs.aiRecommendationSystemPrompt,
+        publishedAt: jobs.publishedAt,
+        createdAt: jobs.createdAt,
+        location: {
+          id: organizationLocations.id,
+          name: organizationLocations.name,
+        },
+        department: {
+          id: organizationDepartments.id,
+          name: organizationDepartments.name,
+        },
+      })
+      .from(jobs)
+      .innerJoin(organizationLocations, eq(jobs.locationId, organizationLocations.id))
+      .innerJoin(organizationDepartments, eq(jobs.departmentId, organizationDepartments.id))
+      .where(eq(jobs.id, jobId))
+      .limit(1)
 
-  if (error || !data) {
-    console.error("Error fetching job:", error);
-    return null;
+    return result[0] || null
+  } catch (error) {
+    console.error('Error fetching job:', error)
+    return null
   }
-
-  return data as JobWithRelations;
 }
 
-export async function getOrganizationBySlug(organizationSlug: string): Promise<Organization | null> {
-  const supabase = await createClient();
 
-  const { data, error } = await supabase
-    .from('organizations')
-    .select('*')
-    .eq('slug', organizationSlug)
-    .single();
+export async function getOrganizationJobs(organizationId: string): Promise<JobWithRelations[]> {
+  try {
+    // Get jobs for the organization using WorkOS organization ID
+    const result = await db
+      .select({
+        id: jobs.id,
+        organizationId: jobs.organizationId,
+        title: jobs.title,
+        description: jobs.description,
+        locationId: jobs.locationId,
+        departmentId: jobs.departmentId,
+        jobType: jobs.jobType,
+        status: jobs.status,
+        aiRecommendationAutorun: jobs.aiRecommendationAutorun,
+        aiRecommendationSystemPrompt: jobs.aiRecommendationSystemPrompt,
+        publishedAt: jobs.publishedAt,
+        createdAt: jobs.createdAt,
+        location: {
+          id: organizationLocations.id,
+          name: organizationLocations.name,
+        },
+        department: {
+          id: organizationDepartments.id,
+          name: organizationDepartments.name,
+        },
+      })
+      .from(jobs)
+      .innerJoin(organizationLocations, eq(jobs.locationId, organizationLocations.id))
+      .innerJoin(organizationDepartments, eq(jobs.departmentId, organizationDepartments.id))
+      .where(eq(jobs.organizationId, organizationId))
+      .orderBy(desc(jobs.createdAt))
 
-  if (error || !data) {
-    console.error("Error fetching organization by slug:", error);
-    return null;
+    return result
+  } catch (error) {
+    console.error('Error fetching organization jobs:', error)
+    return []
   }
-
-  return data as Organization;
-}
-
-export async function getOrganizationJobs(organizationSlug: string): Promise<JobWithRelations[]> {
-  const supabase = await createClient();
-
-  // First, get the organization by slug
-  const { data: orgData, error: orgError } = await supabase
-    .from('organizations')
-    .select('id')
-    .eq('slug', organizationSlug)
-    .single();
-
-  if (orgError || !orgData) {
-    console.error("Error fetching organization by slug:", orgError);
-    return [];
-  }
-
-  // Then get jobs for the organization with location and department details
-  const { data, error } = await supabase
-    .from('jobs')
-    .select(`
-      *,
-      organization_locations!inner (
-        id,
-        name
-      ),
-      organization_departments!inner (
-        id,
-        name
-      )
-    `)
-    .eq('organization_id', orgData.id)
-    .order('created_at', { ascending: false });
-
-  if (error || !data) {
-    console.error("Error fetching organization jobs:", error);
-    return [];
-  }
-
-  return data as JobWithRelations[];
 }
 
 export async function publishJob(jobId: string): Promise<boolean> {
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from('jobs')
-    .update({
-      status: 'published',
-      published_at: new Date().toISOString()
-    })
-    .eq('id', jobId);
+  try {
+    const result = await db
+      .update(jobs)
+      .set({
+        status: 'published',
+        publishedAt: new Date(),
+      })
+      .where(eq(jobs.id, jobId))
 
-  if (error) {
-    console.error("Error publishing job:", error);
-    return false;
+    return true
+  } catch (error) {
+    console.error('Error publishing job:', error)
+    return false
   }
-
-  return true;
 }
 
 export async function closeJob(jobId: string): Promise<boolean> {
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from('jobs')
-    .update({ status: 'closed' })
-    .eq('id', jobId);
+  try {
+    await db
+      .update(jobs)
+      .set({ status: 'closed' })
+      .where(eq(jobs.id, jobId))
 
-  if (error) {
-    console.error("Error closing job:", error);
-    return false;
+    return true
+  } catch (error) {
+    console.error('Error closing job:', error)
+    return false
   }
-
-  return true;
 }
 
-export async function createApplication(application: Omit<Application, 'id' | 'created_at' | 'updated_at'>): Promise<Application | null> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('applications')
-    .insert([application])
-    .select()
-    .single();
+export async function createApplication(applicationData: Omit<NewApplication, 'id' | 'createdAt'>): Promise<Application | null> {
+  try {
+    const [newApplication] = await db
+      .insert(applications)
+      .values(applicationData)
+      .returning()
 
-  if (error || !data) {
-    console.error("Error creating application:", error);
-    return null;
+    return newApplication
+  } catch (error) {
+    console.error('Error creating application:', error)
+    return null
   }
-
-  return data as Application;
 }
 
 export async function getJobApplications(jobId: string): Promise<Application[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('applications')
-    .select('*')
-    .eq('job_id', jobId)
-    .order('created_at', { ascending: false });
+  try {
+    const result = await db
+      .select()
+      .from(applications)
+      .where(eq(applications.jobId, jobId))
+      .orderBy(desc(applications.createdAt))
 
-  if (error || !data) {
-    console.error("Error fetching job applications:", error);
-    return [];
+    return result
+  } catch (error) {
+    console.error('Error fetching job applications:', error)
+    return []
   }
-
-  return data as Application[];
 }
 
 export async function updateApplicationStatus(applicationId: string, status: Application['status']): Promise<boolean> {
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from('applications')
-    .update({ status })
-    .eq('id', applicationId);
-
-  if (error) {
-    console.error("Error updating application status:", error);
-    return false;
-  }
-
-  return true;
-}
-
-export async function getJobWithOrganization(jobId: string): Promise<{ job: JobWithRelations; organization: Organization } | null> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('jobs')
-    .select(`
-      *,
-      organizations!inner (
-        id,
-        name,
-        slug,
-        created_at
-      ),
-      organization_locations!inner (
-        id,
-        name
-      ),
-      organization_departments!inner (
-        id,
-        name
-      )
-    `)
-    .eq('id', jobId)
-    .single();
-
-  if (error || !data) {
-    console.error("Error fetching job with organization:", error);
-    return null;
-  }
-
-  return {
-    job: data as JobWithRelations,
-    organization: data.organizations as Organization
-  };
-}
-
-export async function getJobsData(): Promise<JobsPageData> {
   try {
-    const supabase = await createClient();
+    await db
+      .update(applications)
+      .set({ status })
+      .where(eq(applications.id, applicationId))
 
-    // Get current user (using getUser for security)
-    const { data: { user }, error } = await supabase.auth.getUser();
-    if (error || !user) {
-      return { jobs: [], organization: null };
-    }
+    return true
+  } catch (error) {
+    console.error('Error updating application status:', error)
+    return false
+  }
+}
 
-    // Get user's organization from the join table
-    const { data: userOrgData } = await supabase
-      .from('users_organizations')
-      .select('organization_id')
-      .eq('user_id', user.id)
-      .single();
+export async function getJobWithOrganization(jobId: string): Promise<{ job: JobWithRelations; organization: any } | null> {
+  try {
+    // First get the job details
+    const job = await getJob(jobId)
+    if (!job) return null
 
-    if (!userOrgData?.organization_id) {
-      // User doesn't have an organization yet
-      return { jobs: [], organization: null };
-    }
-
-    // Get organization details
-    const { data: orgData } = await supabase
-      .from('organizations')
-      .select('*')
-      .eq('id', userOrgData.organization_id)
-      .single();
-
-    if (!orgData) {
-      return { jobs: [], organization: null };
-    }
-
-    // Get organization's jobs with location and department details
-    const { data: jobsData } = await supabase
-      .from('jobs')
-      .select(`
-        *,
-        organization_locations!inner (
-          id,
-          name
-        ),
-        organization_departments!inner (
-          id,
-          name
-        )
-      `)
-      .eq('organization_id', orgData.id)
-      .order('created_at', { ascending: false });
+    // Then get the organization from WorkOS
+    const organization = await getOrganization({ organizationId: job.organizationId })
+    if (!organization) return null
 
     return {
-      jobs: jobsData || [],
-      organization: orgData
-    };
+      job,
+      organization,
+    }
   } catch (error) {
-    console.error("Error fetching jobs data:", error);
-    return { jobs: [], organization: null };
+    console.error('Error fetching job with organization:', error)
+    return null
   }
 }

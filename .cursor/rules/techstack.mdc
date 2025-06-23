@@ -7,14 +7,15 @@ This is a Next.js web application.
 - Fetch data on the server side whenever appropriate.
 - Separate server and client components when necessary.
 - Provide loading states for both server and client loading.
+- Make form submissions using server actions stored in lib/actions
 
 Shadcn is used to create the user interface.
 - Toast is deprecated, use sonner instead.
 - Use a clean and professional aesthetic when making user interfaces.
 
-Supabase is used as the backend.
-- Supabase client and job service utilities are established and ready to use.
-- Project is not in production yet so migrations can be done easily not caring about data loss.
-- Make changes to the database schema using the MCP.
-- Include appropriate RLS policies when making new tables.
+A neon postgresql database is used to store data.
+- Refer to files in src/lib/db/schema for the db schema.
+- Drizzle is used as the ORM, update the drizzle schema definitions when you want to make changes.
+- pnpm db:push will be used to apply changes to the database.
+
 

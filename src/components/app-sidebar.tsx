@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
-import { UserData } from "@/lib/services/auth-service";
+
 
 // Shadcn Sidebar Components
 import {
@@ -38,42 +37,36 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { UserInfo } from "@workos-inc/authkit-nextjs";
+import { logout } from "@/lib/actions/auth-actions";
+import { Organization } from "@workos-inc/node";
 
-const navItems = [
-    {
-        name: "Dashboard",
-        href: "/dashboard",
-        icon: LayoutDashboard,
-    },
-    {
-        name: "Jobs",
-        href: "/dashboard/jobs",
-        icon: BriefcaseBusiness,
-    },
-    {
-        name: "Organization",
-        href: "/dashboard/organization",
-        icon: Building2,
-    },
-    {
-        name: "Settings",
-        href: "/dashboard/settings",
-        icon: Settings,
-    },
-];
 
 interface AppSidebarProps {
-    userData: UserData | null;
+    userInfo: UserInfo
+    org: Organization
 }
 
-export function AppSidebar({ userData }: AppSidebarProps) {
+export function AppSidebar({ userInfo, org }: AppSidebarProps) {
     const pathname = usePathname();
 
-    const handleSignOut = async () => {
-        const supabase = createClient();
-        await supabase.auth.signOut();
-        window.location.href = "/login";
-    };
+    const navItems = [
+        {
+            name: "Dashboard",
+            href: `/dashboard/org/${org.id}`,
+            icon: LayoutDashboard,
+        },
+        {
+            name: "Jobs",
+            href: `/dashboard/org/${org.id}/jobs`,
+            icon: BriefcaseBusiness,
+        },
+        {
+            name: "Organization",
+            href: `/dashboard/org/${org.id}/settings`,
+            icon: Building2,
+        },
+    ];
 
     return (
         <Sidebar collapsible="icon">
@@ -128,10 +121,10 @@ export function AppSidebar({ userData }: AppSidebarProps) {
                                     </div>
                                     <div className="grid flex-1 text-left text-sm leading-tight">
                                         <span className="truncate font-semibold">
-                                            {userData?.email || "No user data"}
+                                            {userInfo.user.email}
                                         </span>
                                         <span className="truncate text-xs text-sidebar-foreground/70">
-                                            {userData?.organizationName || "No organization"}
+                                            {org.name || "No organization"}
                                         </span>
                                     </div>
                                     <ChevronUp className="ml-auto size-4" />
@@ -144,7 +137,7 @@ export function AppSidebar({ userData }: AppSidebarProps) {
                                 sideOffset={4}
                             >
                                 <DropdownMenuItem
-                                    onClick={handleSignOut}
+                                    onClick={logout}
                                     className="text-red-600 focus:text-red-600 dark:text-red-400"
                                 >
                                     <LogOut className="mr-2 size-4" />
