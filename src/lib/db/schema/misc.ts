@@ -1,8 +1,9 @@
 import { pgTable, text, timestamp, boolean, uuid, json } from 'drizzle-orm/pg-core'
 
-// Stage templates
-export const stageTemplates = pgTable('stage_templates', {
+// Organization stage templates
+export const organizationStageTemplates = pgTable('organization_stage_templates', {
   id: uuid('id').primaryKey().defaultRandom(),
+  organizationId: text('organization_id').notNull(), // WorkOS organization ID
   name: text('name').notNull(),
   description: text('description'),
   stages: json('stages').notNull(),
@@ -17,8 +18,8 @@ export const waitlist = pgTable('waitlist', {
 })
 
 // Types
-export type StageTemplate = typeof stageTemplates.$inferSelect
-export type NewStageTemplate = typeof stageTemplates.$inferInsert
+export type OrganizationStageTemplate = typeof organizationStageTemplates.$inferSelect
+export type NewOrganizationStageTemplate = typeof organizationStageTemplates.$inferInsert
 
 export type Waitlist = typeof waitlist.$inferSelect
 export type NewWaitlist = typeof waitlist.$inferInsert 

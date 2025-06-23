@@ -40,8 +40,8 @@ import Link from "next/link";
 import { toast } from "sonner";
 import JobStageConfigurator from "@/components/job-stage-configurator";
 import { Organization } from "@workos-inc/node";
-import { createJob } from "@/lib/services/job-service";
 import { OrganizationDepartment, OrganizationLocation } from "@/lib/db/schema";
+import { createJob, createJobWithCustomStages } from "@/lib/actions/job-actions";
 
 const jobTypes = [
     "Full time",
@@ -55,15 +55,15 @@ const jobTypes = [
 // Form validation schema
 const jobFormSchema = z.object({
     title: z.string().min(1, "Job title is required").max(100, "Job title must be less than 100 characters"),
-    location_id: z.string().min(1, "Location is required"),
-    job_type: z.string().min(1, "Job type is required"),
+    locationId: z.string().min(1, "Location is required"),
+    jobType: z.string().min(1, "Job type is required"),
     description: z.string().min(10, "Job description must be at least 10 characters").max(5000, "Job description must be less than 5000 characters"),
-    department_id: z.string().min(1, "Department is required"),
+    departmentId: z.string().min(1, "Department is required"),
     stages: z.array(z.object({
         name: z.string().min(1, "Stage name is required"),
         description: z.string(),
         order: z.number()
-    })).min(1, "At least one stage is required"),
+    })).optional(),
     publishImmediately: z.boolean(),
     autoRunAI: z.boolean(),
     aiSystemPrompt: z.string().optional(),
@@ -90,10 +90,10 @@ export default function NewJobClient({
         resolver: zodResolver(jobFormSchema),
         defaultValues: {
             title: "",
-            location_id: "",
-            job_type: "Full time",
+            locationId: "",
+            jobType: "Full time",
             description: "",
-            department_id: "",
+            departmentId: "",
             stages: [],
             publishImmediately: false,
             autoRunAI: false,
@@ -103,61 +103,43 @@ export default function NewJobClient({
 
     const onSubmit = async (values: JobFormValues) => {
         try {
-            // // First, add the job to the database
-            // const jobData = await createJob({
-            //     title: values.title,
-            //     locationId: values.location_id,
-            //     jobType: values.job_type,
-            //     description: values.description,
-            //     departmentId: values.department_id,
-            //     organizationId: organization.id,
-            //     status: values.publishImmediately ? 'published' : 'draft',
-            //     publishedAt: values.publishImmediately ? new Date() : null,
-            //     aiRecommendationAutorun: values.autoRunAI,
-            //     aiRecommendationSystemPrompt: values.aiSystemPrompt,
-            // })
+            const jobData = {
+                title: values.title,
+                locationId: values.locationId,
+                jobType: values.jobType,
+                description: values.description,
+                departmentId: values.departmentId,
+                organizationId: organization.id,
+                status: values.publishImmediately ? 'published' as const : 'draft' as const,
+                publishedAt: values.publishImmediately ? new Date() : null,
+                aiRecommendationAutorun: values.autoRunAI,
+                aiRecommendationSystemPrompt: values.aiSystemPrompt || null,
+            };
 
+            let result;
 
-            // // Handle custom stages if provided
-            // if (values.stages && values.stages.length > 0 && jobData) {
-            //     // First, delete any auto-created default stages
-            //     await supabase
-            //         .from('job_stages')
-            //         .delete()
-            //         .eq('job_id', jobData.id)
-            //         .eq('is_default', true);
+            if (values.stages && values.stages.length > 0) {
+                // Use custom stages
+                result = await createJobWithCustomStages(jobData, values.stages);
+            } else {
+                // Use default stages
+                result = await createJob(jobData);
+            }
 
-            //     // Then insert our custom stages
-            //     const stageInserts = values.stages.map(stage => ({
-            //         job_id: jobData.id,
-            //         organization_id: organization.id,
-            //         name: stage.name,
-            //         description: stage.description,
-            //         stage_order: stage.order,
-            //         is_default: false // Custom stages are not default
-            //     }));
+            if (result.success && result.job) {
+                toast.success("Job Created", {
+                    description: values.publishImmediately
+                        ? "Your job listing has been published and is now live."
+                        : "Your job listing has been created as a draft.",
+                });
 
-            //     const { error: stagesError } = await supabase
-            //         .from('job_stages')
-            //         .insert(stageInserts);
-
-            //     if (stagesError) {
-            //         console.error("Error creating stages:", stagesError);
-            //         // Don't fail the whole process if stages fail
-            //         toast.error("Warning", {
-            //             description: "Job created but there was an issue with custom stages. Default stages will be used.",
-            //         });
-            //     }
-            // }
-
-            // toast("Job Created", {
-            //     description: values.publishImmediately
-            //         ? "Your job listing has been published and is now live."
-            //         : "Your job listing has been created as a draft.",
-            // });
-
-            // // Redirect to the jobs listing page
-            // router.push("/dashboard/jobs");
+                // Redirect to the jobs listing page
+                router.push(`/dashboard/org/${organization.id}/jobs`);
+            } else {
+                toast.error("Error", {
+                    description: result.error || "There was an error creating your job listing.",
+                });
+            }
         } catch (error) {
             console.error("Error creating job:", error);
             toast.error("Error", {

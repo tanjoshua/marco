@@ -1,5 +1,5 @@
 import { defineConfig } from 'drizzle-kit'
-import './src/envConfig.js'
+import './src/envConfig'
 
 export default defineConfig({
   schema: './src/lib/db/schema/*.ts', // Point to schema subdirectory

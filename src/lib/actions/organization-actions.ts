@@ -2,8 +2,15 @@
 
 import { db } from '@/lib/db'
 import { organizationLocations, organizationDepartments } from '@/lib/db/schema'
+import { organizationStageTemplates } from '@/lib/db/schema/misc'
 import { eq, and } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
+
+interface JobStage {
+  name: string;
+  description: string;
+  order: number;
+}
 
 // Location Actions
 export async function addLocation(organizationId: string, name: string) {
@@ -214,6 +221,122 @@ export async function removeDepartment(organizationId: string, departmentId: str
     }
   } catch (error) {
     console.error('Remove department error:', error)
+    return {
+      success: false,
+      error: 'Internal server error'
+    }
+  }
+}
+
+// Stage Template Actions
+export async function addStageTemplate(
+  organizationId: string, 
+  name: string, 
+  description: string | null, 
+  stages: JobStage[]
+) {
+  try {
+    // Validate inputs
+    if (!organizationId || !name?.trim() || !stages || stages.length === 0) {
+      return {
+        success: false,
+        error: 'Organization ID, template name, and at least one stage are required'
+      }
+    }
+
+    const trimmedName = name.trim()
+
+    // Check if template already exists for this organization
+    const existingTemplate = await db
+      .select({ id: organizationStageTemplates.id })
+      .from(organizationStageTemplates)
+      .where(
+        and(
+          eq(organizationStageTemplates.organizationId, organizationId),
+          eq(organizationStageTemplates.name, trimmedName)
+        )
+      )
+      .limit(1)
+
+    if (existingTemplate.length > 0) {
+      return {
+        success: false,
+        error: 'A stage template with this name already exists'
+      }
+    }
+
+    // Create the stage template
+    const [newTemplate] = await db
+      .insert(organizationStageTemplates)
+      .values({
+        organizationId,
+        name: trimmedName,
+        description: description?.trim() || null,
+        stages: stages as any, // JSON field
+        isSystemDefault: false,
+      })
+      .returning()
+
+    if (!newTemplate) {
+      return {
+        success: false,
+        error: 'Failed to create stage template'
+      }
+    }
+
+    // Revalidate the settings page
+    revalidatePath(`/dashboard/org/${organizationId}/settings`)
+
+    return {
+      success: true,
+      template: newTemplate
+    }
+  } catch (error) {
+    console.error('Add stage template error:', error)
+    return {
+      success: false,
+      error: 'Internal server error'
+    }
+  }
+}
+
+export async function removeStageTemplate(organizationId: string, templateId: string) {
+  try {
+    // Validate inputs
+    if (!organizationId || !templateId) {
+      return {
+        success: false,
+        error: 'Organization ID and template ID are required'
+      }
+    }
+
+    // Delete the template (only if it belongs to the organization)
+    const deletedTemplate = await db
+      .delete(organizationStageTemplates)
+      .where(
+        and(
+          eq(organizationStageTemplates.id, templateId),
+          eq(organizationStageTemplates.organizationId, organizationId)
+        )
+      )
+      .returning()
+
+    if (deletedTemplate.length === 0) {
+      return {
+        success: false,
+        error: 'Stage template not found or access denied'
+      }
+    }
+
+    // Revalidate the settings page
+    revalidatePath(`/dashboard/org/${organizationId}/settings`)
+
+    return {
+      success: true,
+      message: 'Stage template deleted successfully'
+    }
+  } catch (error) {
+    console.error('Remove stage template error:', error)
     return {
       success: false,
       error: 'Internal server error'

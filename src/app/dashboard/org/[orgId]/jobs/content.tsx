@@ -33,6 +33,7 @@ import { toast } from "sonner";
 import { Plus, MoreVertical, Check, Eye, PenLine, Trash2 } from "lucide-react";
 import { Organization } from "@workos-inc/node";
 import { JobWithRelations } from "@/lib/services/job-service";
+import { publishJob, closeJob, deleteJob } from "@/lib/actions/job-actions";
 
 interface JobsClientProps {
     initialJobs: JobWithRelations[];
@@ -63,62 +64,62 @@ export function JobsClient({ initialJobs, organization }: JobsClientProps) {
 
     const handlePublishJob = async (jobId: string) => {
         try {
-            // const supabase = createClient();
-            // await supabase
-            //     .from('jobs')
-            //     .update({
-            //         status: 'published',
-            //         published_at: new Date().toISOString()
-            //     })
-            //     .eq('id', jobId);
+            const result = await publishJob(organization.id, jobId);
 
-            // // Refresh job list
-            // setJobs(prevJobs =>
-            //     prevJobs.map(job =>
-            //         job.id === jobId
-            //             ? { ...job, status: 'published', published_at: new Date().toISOString() }
-            //             : job
-            //     )
-            // );
+            if (result.success && result.job) {
+                setJobs(prevJobs =>
+                    prevJobs.map(job =>
+                        job.id === jobId
+                            ? { ...job, status: result.job.status, publishedAt: result.job.publishedAt }
+                            : job
+                    )
+                );
+                toast.success("Job published successfully");
+            } else {
+                toast.error(result.error || "Failed to publish job");
+            }
         } catch (error) {
             console.error("Error publishing job:", error);
+            toast.error("Failed to publish job");
         }
     };
 
     const handleCloseJob = async (jobId: string) => {
         try {
-            // const supabase = createClient();
-            // await supabase
-            //     .from('jobs')
-            //     .update({ status: 'closed' })
-            //     .eq('id', jobId);
+            const result = await closeJob(organization.id, jobId);
 
-            // // Refresh job list
-            // setJobs(prevJobs =>
-            //     prevJobs.map(job =>
-            //         job.id === jobId
-            //             ? { ...job, status: 'closed' }
-            //             : job
-            //     )
-            // );
+            if (result.success && result.job) {
+                setJobs(prevJobs =>
+                    prevJobs.map(job =>
+                        job.id === jobId
+                            ? { ...job, status: result.job.status }
+                            : job
+                    )
+                );
+                toast.success("Job closed successfully");
+            } else {
+                toast.error(result.error || "Failed to close job");
+            }
         } catch (error) {
             console.error("Error closing job:", error);
+            toast.error("Failed to close job");
         }
     };
 
     const handleDeleteJob = async (jobId: string) => {
         if (confirm("Are you sure you want to delete this job? This action cannot be undone.")) {
             try {
-                // const supabase = createClient();
-                // await supabase
-                //     .from('jobs')
-                //     .delete()
-                //     .eq('id', jobId);
+                const result = await deleteJob(organization.id, jobId);
 
-                // // Remove job from list
-                // setJobs(prevJobs => prevJobs.filter(job => job.id !== jobId));
+                if (result.success) {
+                    setJobs(prevJobs => prevJobs.filter(job => job.id !== jobId));
+                    toast.success("Job deleted successfully");
+                } else {
+                    toast.error(result.error || "Failed to delete job");
+                }
             } catch (error) {
                 console.error("Error deleting job:", error);
+                toast.error("Failed to delete job");
             }
         }
     };
@@ -195,15 +196,15 @@ export function JobsClient({ initialJobs, organization }: JobsClientProps) {
                             </TableHeader>
                             <TableBody>
                                 {jobs.map((job) => (
-                                    <TableRow key={job.id} onClick={() => router.push(`/dashboard/jobs/${job.id}`)} className="cursor-pointer hover:bg-muted/50">
+                                    <TableRow key={job.id} onClick={() => router.push(`/dashboard/org/${organization.id}/jobs/${job.id}`)} className="cursor-pointer hover:bg-muted/50">
                                         <TableCell className="font-medium">{job.title}</TableCell>
-                                        <TableCell>{job.organization_locations?.name || "—"}</TableCell>
-                                        <TableCell>{job.job_type}</TableCell>
-                                        <TableCell>{job.organization_departments?.name || "—"}</TableCell>
+                                        <TableCell>{job.location?.name || "—"}</TableCell>
+                                        <TableCell className="capitalize">{job.jobType}</TableCell>
+                                        <TableCell>{job.department?.name || "—"}</TableCell>
                                         <TableCell>{getStatusBadge(job.status)}</TableCell>
-                                        <TableCell>{formatDateTime(job.created_at)}</TableCell>
+                                        <TableCell>{formatDateTime(job.createdAt.toISOString())}</TableCell>
                                         <TableCell>
-                                            {job.published_at ? formatDateTime(job.published_at) : "—"}
+                                            {job.publishedAt ? formatDateTime(job.publishedAt.toISOString()) : "—"}
                                         </TableCell>
                                         <TableCell>
                                             <DropdownMenu>
@@ -218,13 +219,13 @@ export function JobsClient({ initialJobs, organization }: JobsClientProps) {
                                                     </Button>
                                                 </DropdownMenuTrigger>
                                                 <DropdownMenuContent align="end">
-                                                    <Link href={`/dashboard/jobs/${job.id}`}>
+                                                    <Link href={`/dashboard/org/${organization.id}/jobs/${job.id}`}>
                                                         <DropdownMenuItem onClick={(e) => e.stopPropagation()}>
                                                             <Eye className="h-4 w-4 mr-2" />
                                                             View
                                                         </DropdownMenuItem>
                                                     </Link>
-                                                    <Link href={`/dashboard/jobs/${job.id}/edit`}>
+                                                    <Link href={`/dashboard/org/${organization.id}/jobs/${job.id}/edit`}>
                                                         <DropdownMenuItem onClick={(e) => e.stopPropagation()}>
                                                             <PenLine className="h-4 w-4 mr-2" />
                                                             Edit
