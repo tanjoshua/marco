@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { createClient } from "@/lib/supabase/client";
-import { Job, Organization, OrganizationLocation, OrganizationDepartment } from "@/lib/types/database";
+import { JobWithRelations } from "@/lib/services/job-service";
+import { updateJob } from "@/lib/actions/job-actions";
 
 // UI Components
 import { Button } from "@/components/ui/button";
@@ -41,6 +41,7 @@ import { Loader2, ArrowLeft, AlertCircle } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
+import { OrganizationDepartment, OrganizationLocation, OrganizationStageTemplate } from "@/lib/db/schema";
 
 const jobTypes = [
     "Full time",
@@ -66,216 +67,68 @@ const jobFormSchema = z.object({
 type JobFormValues = z.infer<typeof jobFormSchema>;
 
 interface EditJobClientProps {
-    job: Job;
+    job: JobWithRelations;
+    locations: OrganizationLocation[];
+    departments: OrganizationDepartment[];
+    templates: OrganizationStageTemplate[];
 }
 
-export default function EditJobClient({ job }: EditJobClientProps) {
+export default function EditJobClient({ job, locations, departments, templates }: EditJobClientProps) {
     const router = useRouter();
-    const [loading, setLoading] = useState(false);
-    const [organization, setOrganization] = useState<Organization | null>(null);
-    const [locations, setLocations] = useState<OrganizationLocation[]>([]);
-    const [departments, setDepartments] = useState<OrganizationDepartment[]>([]);
 
     const form = useForm<JobFormValues>({
         resolver: zodResolver(jobFormSchema),
         defaultValues: {
             title: job.title || "",
-            location: job.location_id || "",
-            job_type: job.job_type || "Full time",
+            location: job.location.id || "",
+            job_type: job.jobType || "Full time",
             description: job.description || "",
-            department: job.department_id || "",
+            department: job.department.id || "",
             publishImmediately: job.status === 'published',
-            autoRunAI: job.ai_recommendation_autorun || false,
-            aiSystemPrompt: job.ai_recommendation_system_prompt || "",
+            autoRunAI: job.aiRecommendationAutorun || false,
+            aiSystemPrompt: job.aiRecommendationSystemPrompt || "",
         },
     });
 
-    useEffect(() => {
-        async function fetchData() {
-            try {
-                setLoading(true);
-                const supabase = createClient();
-
-                // Get current user
-                const { data: { session } } = await supabase.auth.getSession();
-
-                if (!session) {
-                    router.push("/login");
-                    return;
-                }
-
-                // Get user's organization from the join table
-                const { data: userOrgData } = await supabase
-                    .from('users_organizations')
-                    .select('organization_id')
-                    .eq('user_id', session.user.id)
-                    .single();
-
-                if (!userOrgData?.organization_id) {
-                    // User doesn't have an organization yet
-                    router.push("/dashboard/settings");
-                    return;
-                }
-
-                // Get organization details
-                const { data: orgData } = await supabase
-                    .from('organizations')
-                    .select('*')
-                    .eq('id', userOrgData.organization_id)
-                    .single();
-
-                if (orgData) {
-                    setOrganization(orgData);
-
-                    // Fetch locations and departments
-                    const [locationsResult, departmentsResult] = await Promise.all([
-                        supabase
-                            .from('organization_locations')
-                            .select('*')
-                            .eq('organization_id', orgData.id)
-                            .order('name'),
-                        supabase
-                            .from('organization_departments')
-                            .select('*')
-                            .eq('organization_id', orgData.id)
-                            .order('name')
-                    ]);
-
-                    if (locationsResult.data) setLocations(locationsResult.data);
-                    if (departmentsResult.data) setDepartments(departmentsResult.data);
-                }
-            } catch (error) {
-                console.error("Error fetching data:", error);
-            } finally {
-                setLoading(false);
-            }
-        }
-
-        fetchData();
-    }, [router]);
 
     const onSubmit = async (values: JobFormValues) => {
-        if (!organization) {
-            toast.error("Organization not found", {
-                description: "Please refresh the page and try again.",
-            });
-            return;
-        }
-
         try {
-            const supabase = createClient();
+            // Determine the status based on publishImmediately flag
+            const status = values.publishImmediately ? 'published' : 'draft';
 
-            // First verify that the job belongs to the user's organization (for security)
-            const { data: jobCheck, error: checkError } = await supabase
-                .from('jobs')
-                .select('organization_id')
-                .eq('id', job.id)
-                .single();
+            // Get orgId from URL
+            const path = window.location.pathname;
+            const orgIdMatch = path.match(/\/org\/([^/]+)\//i);
+            const organizationId = orgIdMatch ? orgIdMatch[1] : null;
 
-            if (checkError || !jobCheck || jobCheck.organization_id !== organization.id) {
-                toast.error("Access Denied", {
-                    description: "You don't have permission to edit this job.",
-                });
+            if (!organizationId) {
+                toast.error("Could not determine organization ID");
                 return;
             }
 
-            // Update the job in the database (removed updated_at since it's not in the schema)
-            const { error } = await supabase
-                .from('jobs')
-                .update({
-                    title: values.title,
-                    location_id: values.location || null,
-                    job_type: values.job_type,
-                    description: values.description,
-                    department_id: values.department || null,
-                    status: values.publishImmediately ? 'published' : 'draft',
-                    published_at: values.publishImmediately && job.status !== 'published' ? new Date().toISOString() : (values.publishImmediately ? job.published_at : null),
-                    ai_recommendation_autorun: values.autoRunAI,
-                    ai_recommendation_system_prompt: values.aiSystemPrompt || null
-                })
-                .eq('id', job.id);
-
-            if (error) {
-                console.error("Database error:", error);
-                throw error;
-            }
-
-            toast("Job Updated", {
-                description: "Your job listing has been updated successfully.",
+            const updateResult = await updateJob(organizationId, job.id, {
+                title: values.title,
+                description: values.description,
+                jobType: values.job_type,
+                locationId: values.location,
+                departmentId: values.department,
+                status: status,
+                aiRecommendationAutorun: values.autoRunAI,
+                aiRecommendationSystemPrompt: values.aiSystemPrompt || "",
             });
 
-            // Redirect to the job detail page
-            router.push(`/dashboard/jobs/${job.id}`);
+            if (updateResult.success) {
+                toast.success("Job updated successfully");
+                router.push(`/dashboard/org/${organizationId}/jobs/${job.id}`);
+            } else {
+                toast.error(updateResult.error || "Failed to update job");
+            }
         } catch (error) {
             console.error("Error updating job:", error);
-
-            // More detailed error handling
-            if (error instanceof Error) {
-                toast.error("Update Failed", {
-                    description: error.message || "There was an error updating your job listing.",
-                });
-            } else {
-                toast.error("Update Failed", {
-                    description: "There was an unexpected error updating your job listing.",
-                });
-            }
+            toast.error("An error occurred while updating the job");
         }
     };
 
-    if (loading) {
-        return (
-            <div className="container px-4 py-8 max-w-4xl">
-                <div className="space-y-6">
-                    {/* Header Skeleton */}
-                    <div className="space-y-4">
-                        <Skeleton className="h-10 w-32" />
-                        <div>
-                            <Skeleton className="h-8 w-48" />
-                            <Skeleton className="h-4 w-96 mt-2" />
-                        </div>
-                    </div>
-
-                    {/* Form Skeleton */}
-                    <Card>
-                        <CardHeader>
-                            <Skeleton className="h-6 w-32" />
-                            <Skeleton className="h-4 w-80" />
-                        </CardHeader>
-                        <CardContent className="space-y-6">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div className="space-y-2">
-                                    <Skeleton className="h-4 w-20" />
-                                    <Skeleton className="h-10 w-full" />
-                                </div>
-                                <div className="space-y-2">
-                                    <Skeleton className="h-4 w-24" />
-                                    <Skeleton className="h-10 w-full" />
-                                </div>
-                            </div>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div className="space-y-2">
-                                    <Skeleton className="h-4 w-16" />
-                                    <Skeleton className="h-10 w-full" />
-                                </div>
-                                <div className="space-y-2">
-                                    <Skeleton className="h-4 w-20" />
-                                    <Skeleton className="h-10 w-full" />
-                                </div>
-                            </div>
-                            <div className="space-y-2">
-                                <Skeleton className="h-4 w-24" />
-                                <Skeleton className="h-32 w-full" />
-                            </div>
-                            <div className="flex items-center space-x-2">
-                                <Skeleton className="h-5 w-5 rounded" />
-                                <Skeleton className="h-4 w-40" />
-                            </div>
-                        </CardContent>
-                    </Card>
-                </div>
-            </div>
-        );
-    }
 
     return (
         <div className="container max-w-4xl">
@@ -283,7 +136,7 @@ export default function EditJobClient({ job }: EditJobClientProps) {
                 {/* Header */}
                 <div className="space-y-4">
                     <Button variant="ghost" size="sm" asChild>
-                        <Link href={`/dashboard/jobs/${job.id}`}>
+                        <Link href={`/dashboard/org/${job.organizationId}/jobs/${job.id}`}>
                             <ArrowLeft className="h-4 w-4 mr-2" />
                             Back to Job
                         </Link>
@@ -339,7 +192,7 @@ export default function EditJobClient({ job }: EditJobClientProps) {
                                                         </FormControl>
                                                         <SelectContent>
                                                             {locations.map((location) => (
-                                                                <SelectItem key={location.id} value={location.name}>
+                                                                <SelectItem key={location.id} value={location.id}>
                                                                     {location.name}
                                                                 </SelectItem>
                                                             ))}
@@ -402,7 +255,7 @@ export default function EditJobClient({ job }: EditJobClientProps) {
                                                     </FormControl>
                                                     <SelectContent>
                                                         {departments.map((department) => (
-                                                            <SelectItem key={department.id} value={department.name}>
+                                                            <SelectItem key={department.id} value={department.id}>
                                                                 {department.name}
                                                             </SelectItem>
                                                         ))}
@@ -557,7 +410,7 @@ export default function EditJobClient({ job }: EditJobClientProps) {
                                 {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                                 {form.formState.isSubmitting ? "Updating..." : "Update Job"}
                             </Button>
-                            <Button type="button" variant="outline" onClick={() => router.push(`/dashboard/jobs/${job.id}`)} className="flex-1">
+                            <Button type="button" variant="outline" onClick={() => router.push(`/dashboard/org/${job.organizationId}/jobs/${job.id}`)} className="flex-1">
                                 Cancel
                             </Button>
                         </div>

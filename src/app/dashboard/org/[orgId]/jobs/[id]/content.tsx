@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { JobWithRelations, Application, Organization } from "@/lib/types/database";
 
 // UI Components
 import { Button } from "@/components/ui/button";
@@ -24,6 +23,9 @@ import { toast } from "sonner";
 import { ArrowLeft, PenLine, Globe, Briefcase, Building, Calendar, MapPin, Copy } from 'lucide-react';
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import ApplicantStageView from "@/components/applicant-stage-view";
+import { JobWithRelations } from "@/lib/services/job-service";
+import { Organization } from "@workos-inc/node";
+import { Application } from "@/lib/db/schema";
 
 interface JobDetailClientProps {
     job: JobWithRelations;
@@ -91,10 +93,6 @@ export default function JobDetailClient({ job: initialJob, organization, applica
         }
     };
 
-    const formatDate = (dateString?: string | null) => {
-        if (!dateString) return "—";
-        return new Date(dateString).toLocaleDateString();
-    };
 
     const getStatusBadge = (status: string) => {
         switch (status) {
@@ -109,7 +107,7 @@ export default function JobDetailClient({ job: initialJob, organization, applica
         }
     };
 
-    const publicJobUrl = `${window.location.origin}/jobs/${organization.slug}/${job.id}`;
+    const publicJobUrl = `${window.location.origin}/jobs/${organization.id}/${job.id}`;
 
     return (
         <div className="container max-w-4xl">
@@ -221,11 +219,11 @@ export default function JobDetailClient({ job: initialJob, organization, applica
                                         </div>
                                         <div className="flex items-center gap-2 text-sm text-muted-foreground">
                                             <Calendar className="h-4 w-4" />
-                                            <span>Created on {formatDate(job.created_at)}</span>
-                                            {job.published_at && (
+                                            <span>Created on {job.createdAt.toLocaleDateString()}</span>
+                                            {job.publishedAt && (
                                                 <>
                                                     <span>•</span>
-                                                    <span>Published on {formatDate(job.published_at)}</span>
+                                                    <span>Published on {job.publishedAt.toLocaleDateString()}</span>
                                                 </>
                                             )}
                                         </div>
@@ -244,12 +242,12 @@ export default function JobDetailClient({ job: initialJob, organization, applica
                             </CardHeader>
                             <CardContent>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                                    {job.organization_locations && (
+                                    {job.location && (
                                         <div className="flex items-start gap-3">
                                             <MapPin className="h-5 w-5 text-muted-foreground mt-0.5" />
                                             <div>
                                                 <p className="text-sm font-medium">Location</p>
-                                                <p className="text-sm text-muted-foreground">{job.organization_locations.name}</p>
+                                                <p className="text-sm text-muted-foreground">{job.location.name}</p>
                                             </div>
                                         </div>
                                     )}
@@ -258,16 +256,16 @@ export default function JobDetailClient({ job: initialJob, organization, applica
                                         <Briefcase className="h-5 w-5 text-muted-foreground mt-0.5" />
                                         <div>
                                             <p className="text-sm font-medium">Job Type</p>
-                                            <p className="text-sm text-muted-foreground">{job.job_type}</p>
+                                            <p className="text-sm text-muted-foreground">{job.jobType}</p>
                                         </div>
                                     </div>
 
-                                    {job.organization_departments && (
+                                    {job.department && (
                                         <div className="flex items-start gap-3">
                                             <Building className="h-5 w-5 text-muted-foreground mt-0.5" />
                                             <div>
                                                 <p className="text-sm font-medium">Department</p>
-                                                <p className="text-sm text-muted-foreground">{job.organization_departments.name}</p>
+                                                <p className="text-sm text-muted-foreground">{job.department.name}</p>
                                             </div>
                                         </div>
                                     )}
@@ -305,12 +303,12 @@ export default function JobDetailClient({ job: initialJob, organization, applica
                                     <div className="space-y-1">
                                         <div className="flex items-center gap-2">
                                             <span className="text-sm font-medium">Auto-run AI:</span>
-                                            <Badge variant={job.ai_recommendation_autorun ? 'default' : 'outline'}>
-                                                {job.ai_recommendation_autorun ? 'Enabled' : 'Disabled'}
+                                            <Badge variant={job.aiRecommendationAutorun ? 'default' : 'outline'}>
+                                                {job.aiRecommendationAutorun ? 'Enabled' : 'Disabled'}
                                             </Badge>
                                         </div>
                                         <p className="text-xs text-muted-foreground">
-                                            {job.ai_recommendation_autorun
+                                            {job.aiRecommendationAutorun
                                                 ? 'AI will automatically analyze new applications'
                                                 : 'AI analysis must be run manually for each application'
                                             }
@@ -318,18 +316,18 @@ export default function JobDetailClient({ job: initialJob, organization, applica
                                     </div>
                                 </div>
 
-                                {job.ai_recommendation_system_prompt && (
+                                {job.aiRecommendationSystemPrompt && (
                                     <div className="space-y-2">
                                         <h4 className="text-sm font-medium">AI System Prompt</h4>
                                         <div className="p-3 bg-muted/50 rounded-lg">
                                             <p className="text-sm text-muted-foreground whitespace-pre-wrap">
-                                                {job.ai_recommendation_system_prompt}
+                                                {job.aiRecommendationSystemPrompt}
                                             </p>
                                         </div>
                                     </div>
                                 )}
 
-                                {!job.ai_recommendation_system_prompt && (
+                                {!job.aiRecommendationSystemPrompt && (
                                     <div className="flex items-center gap-2 p-3 bg-muted/50 rounded-lg">
                                         <span className="text-sm text-muted-foreground">
                                             No AI system prompt configured.

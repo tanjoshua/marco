@@ -192,23 +192,3 @@ export async function updateApplicationStatus(applicationId: string, status: App
     return false
   }
 }
-
-export async function getJobWithOrganization(jobId: string): Promise<{ job: JobWithRelations; organization: any } | null> {
-  try {
-    // First get the job details
-    const job = await getJob(jobId)
-    if (!job) return null
-
-    // Then get the organization from WorkOS
-    const organization = await getOrganization({ organizationId: job.organizationId })
-    if (!organization) return null
-
-    return {
-      job,
-      organization,
-    }
-  } catch (error) {
-    console.error('Error fetching job with organization:', error)
-    return null
-  }
-}

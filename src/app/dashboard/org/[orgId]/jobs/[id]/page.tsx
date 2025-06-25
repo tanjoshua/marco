@@ -1,30 +1,29 @@
 import { notFound } from "next/navigation";
-import { getJobWithOrganization, getJobApplications } from "@/lib/services/job-service";
+import { getJobApplications, getJob } from "@/lib/services/job-service";
 import JobDetailClient from "./content";
+import { workos } from "@/lib/workos";
 
 interface JobDetailPageProps {
-  params: Promise<{ id: string }>;
+  params: Promise<{ id: string, orgId: string }>;
 }
 
 export default async function JobDetailPage({ params }: JobDetailPageProps) {
-  const { id } = await params;
+  const { id, orgId } = await params;
 
-  // Fetch job with organization data
-  const jobData = await getJobWithOrganization(id);
+  const org = await workos.organizations.getOrganization(orgId);
+
+  const jobData = await getJob(id);
 
   if (!jobData) {
     notFound();
   }
 
-  const { job, organization } = jobData;
-
-  // Fetch applications for this job
   const applications = await getJobApplications(id);
 
   return (
     <JobDetailClient
-      job={job}
-      organization={organization}
+      job={jobData}
+      organization={org}
       applications={applications}
     />
   );

@@ -30,10 +30,9 @@ export async function createJob(jobData: Omit<NewJob, 'id' | 'createdAt'>) {
 
     // Create default stages if none exist
     const defaultStages = [
-      { name: 'Applied', description: 'Initial application submitted', stageOrder: 1 },
-      { name: 'Phone Screening', description: 'Initial phone or video screening', stageOrder: 2 },
-      { name: 'Interview', description: 'In-person or video interview', stageOrder: 3 },
-      { name: 'Final Review', description: 'Final decision making stage', stageOrder: 4 }
+      { name: 'Application Review', description: 'Initial review of application', stageOrder: 1 },
+      { name: 'Interview', description: 'In-person or video interview', stageOrder: 2 },
+      { name: 'Offer', description: 'Final decision and offer stage', stageOrder: 3 }
     ]
 
     const stageInserts = defaultStages.map(stage => ({
@@ -264,6 +263,73 @@ export async function deleteJob(organizationId: string, jobId: string) {
     }
   } catch (error) {
     console.error('Delete job error:', error)
+    return {
+      success: false,
+      error: 'Internal server error'
+    }
+  }
+}
+
+export async function updateJob(
+  organizationId: string, 
+  jobId: string, 
+  jobData: {
+    title?: string;
+    description?: string;
+    jobType?: string;
+    locationId?: string;
+    departmentId?: string;
+    status?: string;
+    aiRecommendationAutorun?: boolean;
+    aiRecommendationSystemPrompt?: string;
+  }
+) {
+  try {
+    // Validate inputs
+    if (!organizationId || !jobId) {
+      return {
+        success: false,
+        error: 'Organization ID and job ID are required'
+      }
+    }
+
+    const updateData: any = { ...jobData };
+    
+    // If we're publishing the job, set the publishedAt date
+    if (jobData.status === 'published') {
+      updateData.publishedAt = new Date();
+    }
+
+    // Update the job (only if it belongs to the organization)
+    const [updatedJob] = await db
+      .update(jobs)
+      .set(updateData)
+      .where(
+        and(
+          eq(jobs.id, jobId),
+          eq(jobs.organizationId, organizationId)
+        )
+      )
+      .returning()
+
+    if (!updatedJob) {
+      return {
+        success: false,
+        error: 'Job not found or access denied'
+      }
+    }
+
+    // Revalidate the job pages
+    revalidatePath(`/dashboard/org/${organizationId}/jobs`)
+    revalidatePath(`/dashboard/org/${organizationId}/jobs/${jobId}`)
+    revalidatePath(`/dashboard/org/${organizationId}/jobs/${jobId}/edit`)
+
+    return {
+      success: true,
+      job: updatedJob
+    }
+  } catch (error) {
+    console.error('Update job error:', error)
     return {
       success: false,
       error: 'Internal server error'

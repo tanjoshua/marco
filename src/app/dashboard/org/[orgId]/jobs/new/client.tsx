@@ -197,7 +197,7 @@ export default function NewJobClient({
                                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                     <FormField
                                         control={form.control}
-                                        name="location_id"
+                                        name="locationId"
                                         render={({ field }) => (
                                             <FormItem>
                                                 <FormLabel>Location *</FormLabel>
@@ -234,7 +234,7 @@ export default function NewJobClient({
 
                                     <FormField
                                         control={form.control}
-                                        name="job_type"
+                                        name="jobType"
                                         render={({ field }) => (
                                             <FormItem>
                                                 <FormLabel>Job Type *</FormLabel>
@@ -260,7 +260,7 @@ export default function NewJobClient({
 
                                 <FormField
                                     control={form.control}
-                                    name="department_id"
+                                    name="departmentId"
                                     render={({ field }) => (
                                         <FormItem>
                                             <FormLabel>Department *</FormLabel>
@@ -337,7 +337,7 @@ export default function NewJobClient({
                                 <FormItem>
                                     <FormControl>
                                         <JobStageConfigurator
-                                            value={field.value}
+                                            value={field.value || []}
                                             onChange={field.onChange}
                                             templates={templates}
                                         />
