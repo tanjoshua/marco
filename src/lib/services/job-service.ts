@@ -1,7 +1,7 @@
 import { db } from '@/lib/db'
 import { jobs, jobStages, type Job, type NewJob, type JobStage } from '@/lib/db/schema/jobs'
 import { organizationLocations, organizationDepartments } from '@/lib/db/schema/organization'
-import { applications, applicationRecommendations, type Application, type NewApplication, type ApplicationRecommendation } from '@/lib/db/schema/applications'
+import { applications, applicationRecommendations, documents, type Application, type NewApplication, type ApplicationRecommendation, type Document } from '@/lib/db/schema/applications'
 import { eq, desc, asc } from 'drizzle-orm'
 
 export interface JobWithRelations extends Job {
@@ -18,6 +18,11 @@ export interface JobWithRelations extends Job {
 export interface ApplicationWithRelations extends Application {
   currentStage?: JobStage | null
   applicationRecommendations?: ApplicationRecommendation | null
+}
+
+export interface ApplicationDetailWithRelations extends Application {
+  job: JobWithRelations
+  documents: Document[]
 }
 
 export async function createJob(jobData: Omit<NewJob, 'id' | 'createdAt'>): Promise<Job | null> {
@@ -273,5 +278,44 @@ export async function getJobApplicationsWithRelations(jobId: string): Promise<Ap
   } catch (error) {
     console.error('Error fetching job applications with relations:', error)
     return []
+  }
+}
+
+export async function getApplicationDetail(applicationId: string): Promise<ApplicationDetailWithRelations | null> {
+  try {
+    // First, get the application
+    const applicationResult = await db
+      .select()
+      .from(applications)
+      .where(eq(applications.id, applicationId))
+      .limit(1)
+
+    if (applicationResult.length === 0) {
+      return null
+    }
+
+    const application = applicationResult[0]
+
+    // Get the job with related data
+    const job = await getJob(application.jobId)
+    if (!job) {
+      return null
+    }
+
+    // Get documents for this application
+    const documentsResult = await db
+      .select()
+      .from(documents)
+      .where(eq(documents.applicationId, applicationId))
+      .orderBy(desc(documents.createdAt))
+
+    return {
+      ...application,
+      job,
+      documents: documentsResult
+    }
+  } catch (error) {
+    console.error('Error fetching application detail:', error)
+    return null
   }
 }

@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/client";
-import { Application, JobWithRelations, Document } from "@/lib/types/database";
+import { ApplicationDetailWithRelations, JobWithRelations } from "@/lib/services/job-service";
+import { Document } from "@/lib/db/schema/applications";
 
 // UI Components
 import { Button } from "@/components/ui/button";
@@ -28,15 +28,17 @@ import { ArrowLeft, FileText, Mail, Calendar, CheckCircle2, XCircle, Download } 
 import { DocumentPreview } from "@/components/ui/document-preview";
 
 interface ApplicationDetailClientProps {
-    application: Application;
+    application: ApplicationDetailWithRelations;
     job: JobWithRelations;
     documents: Document[];
+    organization: any; // WorkOS organization object
 }
 
 export default function ApplicationDetailClient({
     application: initialApplication,
     job,
-    documents
+    documents,
+    organization
 }: ApplicationDetailClientProps) {
     const [application, setApplication] = useState(initialApplication);
     const [updating, setUpdating] = useState(false);
@@ -44,14 +46,7 @@ export default function ApplicationDetailClient({
     const updateStatus = async (newStatus: 'submitted' | 'under_review' | 'interview' | 'accepted' | 'rejected') => {
         try {
             setUpdating(true);
-            const supabase = createClient();
-
-            const { error } = await supabase
-                .from('applications')
-                .update({ status: newStatus })
-                .eq('id', application.id);
-
-            if (error) throw error;
+            // TODO: Implement status update using server action
 
             setApplication({
                 ...application,
@@ -88,13 +83,13 @@ export default function ApplicationDetailClient({
             case 'submitted':
                 return <Badge variant="outline">Submitted</Badge>;
             case 'under_review':
-                return <Badge className="bg-blue-500 hover:bg-blue-600">Under Review</Badge>;
+                return <Badge className="bg-primary text-primary-foreground">Under Review</Badge>;
             case 'interview':
-                return <Badge className="bg-purple-500 hover:bg-purple-600">Interview</Badge>;
+                return <Badge className="bg-secondary text-secondary-foreground">Interview</Badge>;
             case 'accepted':
-                return <Badge className="bg-green-500 hover:bg-green-600">Accepted</Badge>;
+                return <Badge className="bg-green-600 text-white hover:bg-green-700">Accepted</Badge>;
             case 'rejected':
-                return <Badge className="bg-red-500 hover:bg-red-600">Rejected</Badge>;
+                return <Badge className="bg-red-600 text-white hover:bg-red-700">Rejected</Badge>;
             default:
                 return <Badge variant="outline">{status}</Badge>;
         }
@@ -104,7 +99,7 @@ export default function ApplicationDetailClient({
         <div className="space-y-6">
             {/* Back to Job Button */}
             <div>
-                <Link href={`/dashboard/jobs/${job.id}`}>
+                <Link href={`/dashboard/org/${organization.id}/jobs/${job.id}`}>
                     <Button variant="ghost" size="sm">
                         <ArrowLeft className="h-4 w-4 mr-2" />
                         Back to Job
@@ -119,7 +114,7 @@ export default function ApplicationDetailClient({
                 </h1>
             </div>
 
-            {/* About This Position - at the top */}
+            {/* About This Position */}
             <Card>
                 <CardHeader>
                     <CardTitle>About This Position</CardTitle>
@@ -127,23 +122,23 @@ export default function ApplicationDetailClient({
                 <CardContent>
                     <div className="grid grid-cols-2 gap-4 text-sm">
                         <div className="flex justify-between">
-                            <span className="text-gray-500">Title:</span>
+                            <span className="text-muted-foreground">Title:</span>
                             <span className="font-medium">{job.title}</span>
                         </div>
                         <div className="flex justify-between">
-                            <span className="text-gray-500">Type:</span>
-                            <span className="font-medium">{job.job_type}</span>
+                            <span className="text-muted-foreground">Type:</span>
+                            <span className="font-medium">{job.jobType}</span>
                         </div>
-                        {job.organization_locations && (
+                        {job.location && (
                             <div className="flex justify-between">
-                                <span className="text-gray-500">Location:</span>
-                                <span className="font-medium">{job.organization_locations.name}</span>
+                                <span className="text-muted-foreground">Location:</span>
+                                <span className="font-medium">{job.location.name}</span>
                             </div>
                         )}
-                        {job.organization_departments && (
+                        {job.department && (
                             <div className="flex justify-between">
-                                <span className="text-gray-500">Department:</span>
-                                <span className="font-medium">{job.organization_departments.name}</span>
+                                <span className="text-muted-foreground">Department:</span>
+                                <span className="font-medium">{job.department.name}</span>
                             </div>
                         )}
                     </div>
@@ -156,21 +151,21 @@ export default function ApplicationDetailClient({
                     <CardHeader>
                         <CardTitle>Applicant Information</CardTitle>
                         <CardDescription>
-                            Applied on {formatDate(application.created_at)}
+                            Applied on {formatDate(application.createdAt.toISOString())}
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <div className="space-y-2">
-                            <h3 className="text-xl font-medium">{application.applicant_name}</h3>
+                            <h3 className="text-xl font-medium">{application.applicantName}</h3>
 
-                            <div className="flex items-center space-x-1 text-sm text-gray-500">
+                            <div className="flex items-center space-x-1 text-sm text-muted-foreground">
                                 <Mail className="h-4 w-4" />
-                                <span>{application.applicant_email}</span>
+                                <span>{application.applicantEmail}</span>
                             </div>
 
-                            <div className="flex items-center space-x-1 text-sm text-gray-500">
+                            <div className="flex items-center space-x-1 text-sm text-muted-foreground">
                                 <Calendar className="h-4 w-4" />
-                                <span>Applied {formatDate(application.created_at)}</span>
+                                <span>Applied {formatDate(application.createdAt.toISOString())}</span>
                             </div>
                         </div>
 
@@ -184,58 +179,69 @@ export default function ApplicationDetailClient({
 
                             {documents.length > 0 ? (
                                 <div className="space-y-2">
-                                    {documents.map((doc) => (
-                                        <div key={doc.id} className="border rounded-lg bg-gray-50 dark:bg-gray-900">
-                                            <DocumentPreview document={doc}>
-                                                <div className="flex items-center justify-between p-3 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors rounded-lg">
-                                                    <div className="flex items-center space-x-3">
-                                                        <FileText className="h-5 w-5 text-blue-600" />
-                                                        <div>
-                                                            <p className="text-sm font-medium">{doc.file_name}</p>
-                                                            <p className="text-xs text-gray-500 capitalize">
-                                                                {doc.document_type} • {formatDate(doc.created_at)}
-                                                            </p>
+                                    {documents.map((doc) => {
+                                        // Transform to legacy format for DocumentPreview
+                                        const legacyDoc = {
+                                            id: doc.id,
+                                            application_id: doc.applicationId,
+                                            organization_id: doc.organizationId,
+                                            file_name: doc.fileName,
+                                            file_path: doc.filePath,
+                                            document_type: doc.documentType,
+                                            created_at: doc.createdAt.toISOString(),
+                                        }
+                                        return (
+                                            <div key={doc.id} className="border rounded-lg bg-background">
+                                                <DocumentPreview document={legacyDoc}>
+                                                    <div className="flex items-center justify-between p-3 cursor-pointer hover:bg-accent transition-colors rounded-lg">
+                                                        <div className="flex items-center space-x-3">
+                                                            <FileText className="h-5 w-5 text-primary" />
+                                                            <div>
+                                                                <p className="text-sm font-medium">{doc.fileName}</p>
+                                                                <p className="text-xs text-muted-foreground capitalize">
+                                                                    {doc.documentType} • {formatDate(doc.createdAt.toISOString())}
+                                                                </p>
+                                                            </div>
+                                                        </div>
+                                                        <div className="flex items-center space-x-2">
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="sm"
+                                                                onClick={async (e) => {
+                                                                    e.stopPropagation();
+                                                                    try {
+                                                                        const response = await fetch(`/api/documents/${doc.id}`);
+
+                                                                        if (!response.ok) {
+                                                                            throw new Error('Failed to download document');
+                                                                        }
+
+                                                                        const blob = await response.blob();
+                                                                        const url = URL.createObjectURL(blob);
+                                                                        const link = window.document.createElement('a');
+                                                                        link.href = url;
+                                                                        link.download = doc.fileName;
+                                                                        link.click();
+                                                                        URL.revokeObjectURL(url);
+                                                                    } catch (error) {
+                                                                        console.error('Download error:', error);
+                                                                        toast("Download failed", {
+                                                                            description: "Could not download the file"
+                                                                        });
+                                                                    }
+                                                                }}
+                                                            >
+                                                                <Download className="h-4 w-4" />
+                                                            </Button>
                                                         </div>
                                                     </div>
-                                                    <div className="flex items-center space-x-2">
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="sm"
-                                                            onClick={async (e) => {
-                                                                e.stopPropagation(); // Prevent opening preview when downloading
-                                                                try {
-                                                                    // Use the secure API route for downloads
-                                                                    const response = await fetch(`/api/documents/${doc.id}`);
-
-                                                                    if (!response.ok) {
-                                                                        throw new Error('Failed to download document');
-                                                                    }
-
-                                                                    const blob = await response.blob();
-                                                                    const url = URL.createObjectURL(blob);
-                                                                    const link = window.document.createElement('a');
-                                                                    link.href = url;
-                                                                    link.download = doc.file_name;
-                                                                    link.click();
-                                                                    URL.revokeObjectURL(url);
-                                                                } catch (error) {
-                                                                    console.error('Download error:', error);
-                                                                    toast("Download failed", {
-                                                                        description: "Could not download the file"
-                                                                    });
-                                                                }
-                                                            }}
-                                                        >
-                                                            <Download className="h-4 w-4" />
-                                                        </Button>
-                                                    </div>
-                                                </div>
-                                            </DocumentPreview>
-                                        </div>
-                                    ))}
+                                                </DocumentPreview>
+                                            </div>
+                                        )
+                                    })}
                                 </div>
                             ) : (
-                                <p className="text-sm text-gray-500">
+                                <p className="text-sm text-muted-foreground">
                                     No documents uploaded with this application.
                                 </p>
                             )}
@@ -292,7 +298,7 @@ export default function ApplicationDetailClient({
                                     variant="outline"
                                     className="justify-start"
                                     onClick={() => {
-                                        window.location.href = `mailto:${application.applicant_email}?subject=Regarding your application for ${job.title}`;
+                                        window.location.href = `mailto:${application.applicantEmail}?subject=Regarding your application for ${job.title}`;
                                     }}
                                 >
                                     <Mail className="h-4 w-4 mr-2" />
