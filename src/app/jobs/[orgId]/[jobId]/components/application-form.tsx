@@ -7,12 +7,12 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { FileUpload } from "@/components/ui/file-upload"
 import { Separator } from "@/components/ui/separator"
-import { Job, JobWithRelations } from "@/lib/types/database"
 import { toast } from "sonner"
 import { submitApplication } from "@/lib/actions/application-actions"
+import { JobWithRelations } from "@/lib/services/job-service"
 
 interface ApplicationFormProps {
-    job: Job | JobWithRelations
+    job: JobWithRelations
 }
 
 type FormData = {

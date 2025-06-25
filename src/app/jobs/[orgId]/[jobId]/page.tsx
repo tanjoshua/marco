@@ -6,11 +6,11 @@ import Link from "next/link"
 import { ApplicationForm } from "./components/application-form"
 
 interface JobPageProps {
-    params: Promise<{ org: string; jobId: string }>
+    params: Promise<{ orgId: string; jobId: string }>
 }
 
 export default async function JobPage({ params }: JobPageProps) {
-    const { org, jobId } = await params
+    const { orgId, jobId } = await params
     const job = await getJob(jobId)
 
     if (!job) {
@@ -29,7 +29,7 @@ export default async function JobPage({ params }: JobPageProps) {
             <header className="bg-background border-b">
                 <div className="max-w-4xl mx-auto px-4 py-8">
                     <Button variant="ghost" size="sm" asChild className="mb-6">
-                        <Link href={`/jobs/${org}`}>
+                        <Link href={`/jobs/${orgId}`}>
                             <ArrowLeft className="h-4 w-4 mr-2" />
                             Back to Jobs
                         </Link>
@@ -40,20 +40,20 @@ export default async function JobPage({ params }: JobPageProps) {
                             <div className="flex items-center gap-4 text-sm text-muted-foreground">
                                 <div className="flex items-center gap-1">
                                     <MapPin className="w-4 h-4" />
-                                    {job.organization_locations.name}
+                                    {job.location.name}
                                 </div>
                                 <div className="flex items-center gap-1">
                                     <Building2 className="w-4 h-4" />
-                                    {job.organization_departments.name}
+                                    {job.department.name}
                                 </div>
                                 <div className="flex items-center gap-1">
                                     <Clock className="w-4 h-4" />
-                                    {job.job_type}
+                                    {job.jobType}
                                 </div>
-                                {job.created_at && (
+                                {job.createdAt && (
                                     <div className="flex items-center gap-1">
                                         <CalendarIcon className="w-4 h-4" />
-                                        Posted {new Date(job.created_at).toLocaleDateString()}
+                                        Posted {job.createdAt.toLocaleDateString()}
                                     </div>
                                 )}
                             </div>
