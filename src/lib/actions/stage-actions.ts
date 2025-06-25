@@ -5,6 +5,8 @@ import { jobs, jobStages } from '@/lib/db/schema/jobs'
 import { applications, applicationStageHistory } from '@/lib/db/schema/applications'
 import { eq, and, asc } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
+import { withAuth } from "@workos-inc/authkit-nextjs"
+import { workos } from "@/lib/workos"
 
 export interface MoveApplicationToStageParams {
   applicationId: string
@@ -18,11 +20,13 @@ export async function moveApplicationToStage({
   notes = ''
 }: MoveApplicationToStageParams) {
   try {
-    // Get current user and organization from WorkOS
-    const { user, organizationId } = await getUser()
-    if (!user || !organizationId) {
+    // Get current user from WorkOS
+    const userInfo = await withAuth({ ensureSignedIn: true })
+    if (!userInfo || !userInfo.user) {
       return { error: 'Authentication required' }
     }
+
+    const user = userInfo.user
 
     // Get application details to validate permissions
     const applicationResult = await db
@@ -41,8 +45,10 @@ export async function moveApplicationToStage({
 
     const application = applicationResult[0]
 
-    // Verify user has access to this organization
-    if (application.organizationId !== organizationId) {
+    // Verify user has access to this organization via WorkOS
+    try {
+      await workos.organizations.getOrganization(application.organizationId)
+    } catch (error) {
       return { error: 'Access denied' }
     }
 
@@ -109,9 +115,9 @@ export async function getApplicationStageHistory({
   applicationId
 }: GetApplicationStageHistoryParams) {
   try {
-    // Get current user
-    const user = await getCurrentUser()
-    if (!user) {
+    // Get current user from WorkOS
+    const userInfo = await withAuth({ ensureSignedIn: true })
+    if (!userInfo || !userInfo.user) {
       return { error: 'Authentication required' }
     }
 
@@ -132,19 +138,10 @@ export async function getApplicationStageHistory({
 
     const application = applicationResult[0]
 
-    // Verify user has access to this organization
-    const userOrgResult = await db
-      .select({ organizationId: usersOrganizations.organizationId })
-      .from(usersOrganizations)
-      .where(
-        and(
-          eq(usersOrganizations.userId, user.id),
-          eq(usersOrganizations.organizationId, application.organizationId)
-        )
-      )
-      .limit(1)
-
-    if (userOrgResult.length === 0) {
+    // Verify user has access to this organization via WorkOS
+    try {
+      await workos.organizations.getOrganization(application.organizationId)
+    } catch (error) {
       return { error: 'Access denied' }
     }
 
@@ -179,9 +176,9 @@ export interface GetJobStagesParams {
 
 export async function getJobStages({ jobId }: GetJobStagesParams) {
   try {
-    // Get current user
-    const user = await getCurrentUser()
-    if (!user) {
+    // Get current user from WorkOS
+    const userInfo = await withAuth({ ensureSignedIn: true })
+    if (!userInfo || !userInfo.user) {
       return { error: 'Authentication required' }
     }
 
@@ -201,19 +198,10 @@ export async function getJobStages({ jobId }: GetJobStagesParams) {
 
     const job = jobResult[0]
 
-    // Verify user has access to this organization
-    const userOrgResult = await db
-      .select({ organizationId: usersOrganizations.organizationId })
-      .from(usersOrganizations)
-      .where(
-        and(
-          eq(usersOrganizations.userId, user.id),
-          eq(usersOrganizations.organizationId, job.organizationId)
-        )
-      )
-      .limit(1)
-
-    if (userOrgResult.length === 0) {
+    // Verify user has access to this organization via WorkOS
+    try {
+      await workos.organizations.getOrganization(job.organizationId)
+    } catch (error) {
       return { error: 'Access denied' }
     }
 

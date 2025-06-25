@@ -115,7 +115,7 @@ export default function JobDetailClient({ job: initialJob, organization, applica
                 {/* Back Button */}
                 <div>
                     <Button variant="ghost" size="sm" asChild>
-                        <Link href="/dashboard/jobs">
+                        <Link href={`/dashboard/org/${organization.id}/jobs`}>
                             <ArrowLeft className="h-4 w-4 mr-2" />
                             Back to Jobs
                         </Link>

@@ -2,7 +2,10 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { Tables } from "@/lib/types/supabase";
+import { type JobStage } from "@/lib/db/schema/jobs";
+import { type ApplicationWithRelations } from "@/lib/services/job-service";
+import { getJobStagesAction, getJobApplicationsWithRelationsAction } from "@/lib/actions/application-actions";
+import { moveApplicationToStage } from "@/lib/actions/stage-actions";
 
 // UI Components
 import { Button } from "@/components/ui/button";
@@ -37,12 +40,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-type JobStage = Tables<"job_stages">;
-type Application = Tables<"applications"> & {
-  current_stage?: JobStage | null;
-  application_recommendations?: Tables<"application_recommendations"> | null;
-};
-
 interface ApplicantStageViewProps {
   jobId: string;
   organizationId: string;
@@ -51,7 +48,7 @@ interface ApplicantStageViewProps {
 export default function ApplicantStageView({ jobId, organizationId }: ApplicantStageViewProps) {
   const router = useRouter();
   const [stages, setStages] = useState<JobStage[]>([]);
-  const [applications, setApplications] = useState<Application[]>([]);
+  const [applications, setApplications] = useState<ApplicationWithRelations[]>([]);
   const [selectedStageId, setSelectedStageId] = useState<string>("all");
   const [loading, setLoading] = useState(true);
   const [movingApplication, setMovingApplication] = useState<string | null>(null);
@@ -60,36 +57,26 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
   useEffect(() => {
     async function fetchData() {
       try {
-        const supabase = createClient();
-
         // Fetch job stages
-        const { data: stagesData, error: stagesError } = await supabase
-          .from('job_stages')
-          .select('*')
-          .eq('job_id', jobId)
-          .order('stage_order');
-
-        if (stagesError) throw stagesError;
+        const stagesResult = await getJobStagesAction(jobId);
+        if (stagesResult.error) {
+          toast.error(stagesResult.error);
+          return;
+        }
 
         // Fetch applications with current stage and AI recommendation info
-        const { data: applicationsData, error: applicationsError } = await supabase
-          .from('applications')
-          .select(`
-            *,
-            current_stage:job_stages(*),
-            application_recommendations(*)
-          `)
-          .eq('job_id', jobId)
-          .order('created_at', { ascending: false });
+        const applicationsResult = await getJobApplicationsWithRelationsAction(jobId);
+        if (applicationsResult.error) {
+          toast.error(applicationsResult.error);
+          return;
+        }
 
-        if (applicationsError) throw applicationsError;
-
-        setStages(stagesData || []);
-        setApplications(applicationsData || []);
+        setStages(stagesResult.stages || []);
+        setApplications(applicationsResult.applications || []);
 
         // Auto-select first stage if available
-        if (stagesData && stagesData.length > 0) {
-          setSelectedStageId(stagesData[0].id);
+        if (stagesResult.stages && stagesResult.stages.length > 0) {
+          setSelectedStageId(stagesResult.stages[0].id);
         }
       } catch (error) {
         console.error("Error fetching data:", error);
@@ -108,20 +95,20 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
       return applications;
     }
     if (selectedStageId === "no-stage") {
-      return applications.filter(app => !app.current_stage_id);
+      return applications.filter(app => !app.currentStageId);
     }
-    return applications.filter(app => app.current_stage_id === selectedStageId);
+    return applications.filter(app => app.currentStageId === selectedStageId);
   }, [applications, selectedStageId]);
 
   // Get stage counts for display
   const stageCounts = useMemo(() => {
     const counts: Record<string, number> = {
       all: applications.length,
-      "no-stage": applications.filter(app => !app.current_stage_id).length
+      "no-stage": applications.filter(app => !app.currentStageId).length
     };
 
     stages.forEach(stage => {
-      counts[stage.id] = applications.filter(app => app.current_stage_id === stage.id).length;
+      counts[stage.id] = applications.filter(app => app.currentStageId === stage.id).length;
     });
 
     return counts;
@@ -130,39 +117,28 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
   // Move application to different stage
   const moveApplication = async (applicationId: string, newStageId: string) => {
     try {
-      // setMovingApplication(applicationId);
-      // const supabase = createClient();
+      setMovingApplication(applicationId);
 
-      // // Update application's current stage
-      // const { error: updateError } = await supabase
-      //   .from('applications')
-      //   .update({ current_stage_id: newStageId })
-      //   .eq('id', applicationId);
+      const result = await moveApplicationToStage({
+        applicationId,
+        newStageId,
+        notes: 'Moved via dashboard'
+      });
 
-      // if (updateError) throw updateError;
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
 
-      // // Add to stage history
-      // const { error: historyError } = await supabase
-      //   .from('application_stage_history')
-      //   .insert({
-      //     application_id: applicationId,
-      //     job_stage_id: newStageId,
-      //     organization_id: organizationId,
-      //     moved_by_user_id: (await supabase.auth.getSession()).data.session?.user.id,
-      //     notes: 'Moved via dashboard'
-      //   });
+      // Update local state
+      setApplications(prev => prev.map(app =>
+        app.id === applicationId
+          ? { ...app, currentStageId: newStageId, currentStage: stages.find(s => s.id === newStageId) || null }
+          : app
+      ));
 
-      // if (historyError) throw historyError;
-
-      // // Update local state
-      // setApplications(prev => prev.map(app =>
-      //   app.id === applicationId
-      //     ? { ...app, current_stage_id: newStageId, current_stage: stages.find(s => s.id === newStageId) || null }
-      //     : app
-      // ));
-
-      // const targetStage = stages.find(s => s.id === newStageId);
-      // toast.success(`Application moved to ${targetStage?.name || 'selected stage'}`);
+      const targetStage = stages.find(s => s.id === newStageId);
+      toast.success(`Application moved to ${targetStage?.name || 'selected stage'}`);
     } catch (error) {
       console.error("Error moving application:", error);
       toast.error("Failed to move application");
@@ -174,25 +150,23 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
   const selectedStage = selectedStageId === "all" ? null : stages.find(s => s.id === selectedStageId);
   const currentStageCount = stageCounts[selectedStageId] || 0;
 
-  const getAIRecommendationDisplay = (app: Application) => {
-    if (app.ai_recommendation_status === 'not_started') {
+  const getAIRecommendationDisplay = (app: ApplicationWithRelations) => {
+    if (app.aiRecommendationStatus === 'not_started') {
       return { icon: Clock, color: "text-muted-foreground", label: "Pending AI Review" };
     }
-    if (app.ai_recommendation_status === 'processing') {
+    if (app.aiRecommendationStatus === 'processing') {
       return { icon: Loader2, color: "text-blue-500", label: "AI Analyzing...", animate: true };
     }
-    if (app.ai_recommendation_status === 'completed' && app.application_recommendations) {
-      const rec = Array.isArray(app.application_recommendations)
-        ? app.application_recommendations[0]
-        : app.application_recommendations;
+    if (app.aiRecommendationStatus === 'completed' && app.applicationRecommendations) {
+      const rec = app.applicationRecommendations;
 
-      if (rec?.recommendation === 'move_to_next_stage') {
+      if (rec.recommendation === 'move_to_next_stage') {
         return { icon: CheckCircle2, color: "text-green-500", label: "AI Recommends: Advance" };
       }
-      if (rec?.recommendation === 'maybe') {
+      if (rec.recommendation === 'maybe') {
         return { icon: AlertCircle, color: "text-yellow-500", label: "AI Recommends: Maybe" };
       }
-      if (rec?.recommendation === 'no') {
+      if (rec.recommendation === 'no') {
         return { icon: AlertCircle, color: "text-red-500", label: "AI Recommends: Decline" };
       }
     }
@@ -368,7 +342,7 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
             {filteredApplications.map((app) => {
               const aiRecommendation = getAIRecommendationDisplay(app);
               const IconComponent = aiRecommendation?.icon;
-              const nextStage = stages.find(s => s.stage_order === (app.current_stage?.stage_order || 0) + 1);
+              const nextStage = stages.find(s => s.stageOrder === (app.currentStage?.stageOrder || 0) + 1);
 
               return (
                 <Card
@@ -382,11 +356,11 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-1">
                           <h4 className="font-medium text-lg truncate">
-                            {app.applicant_name}
+                            {app.applicantName}
                           </h4>
-                          {app.current_stage ? (
+                          {app.currentStage ? (
                             <Badge variant="outline" className="text-xs">
-                              {app.current_stage.name}
+                              {app.currentStage.name}
                             </Badge>
                           ) : (
                             <Badge variant="secondary" className="text-xs">No stage</Badge>
@@ -395,11 +369,11 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
                         <div className="flex items-center gap-4 text-sm text-muted-foreground">
                           <div className="flex items-center gap-1">
                             <Mail className="h-4 w-4" />
-                            <span className="truncate">{app.applicant_email}</span>
+                            <span className="truncate">{app.applicantEmail}</span>
                           </div>
                           <div className="flex items-center gap-1">
                             <Calendar className="h-4 w-4" />
-                            <span>Applied {new Date(app.created_at).toLocaleDateString()}</span>
+                            <span>Applied {new Date(app.createdAt).toLocaleDateString()}</span>
                           </div>
                         </div>
 
@@ -413,24 +387,21 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
                             <span className="text-sm font-medium text-muted-foreground">
                               {aiRecommendation.label}
                             </span>
-                            {app.application_recommendations &&
-                              Array.isArray(app.application_recommendations) ?
-                              app.application_recommendations[0]?.user_accepted_recommendation === false :
-                              app.application_recommendations?.user_accepted_recommendation === false && (
-                                <div className="ml-auto">
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="h-7 text-xs"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      // TODO: Implement accept recommendation
-                                    }}
-                                  >
-                                    Accept
-                                  </Button>
-                                </div>
-                              )}
+                            {app.applicationRecommendations?.userAcceptedRecommendation === false && (
+                              <div className="ml-auto">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7 text-xs"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    // TODO: Implement accept recommendation
+                                  }}
+                                >
+                                  Accept
+                                </Button>
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>
@@ -494,18 +465,18 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
                                   e.stopPropagation();
                                   moveApplication(app.id, stage.id);
                                 }}
-                                disabled={app.current_stage_id === stage.id}
+                                disabled={app.currentStageId === stage.id}
                                 className="pl-6"
                               >
                                 {stage.name}
-                                {app.current_stage_id === stage.id && (
+                                {app.currentStageId === stage.id && (
                                   <Badge variant="outline" className="ml-auto text-xs">Current</Badge>
                                 )}
                               </DropdownMenuItem>
                             ))}
 
                             {/* TODO: Add Accept/Reject quick actions */}
-                            {app.current_stage && (
+                            {app.currentStage && (
                               <>
                                 <DropdownMenuItem disabled className="text-xs font-medium text-muted-foreground">
                                   Quick Actions:

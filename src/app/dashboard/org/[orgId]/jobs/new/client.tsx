@@ -154,7 +154,7 @@ export default function NewJobClient({
                 {/* Header */}
                 <div className="space-y-4">
                     <Button variant="ghost" size="sm" asChild>
-                        <Link href="/dashboard/jobs">
+                        <Link href={`/dashboard/org/${organization.id}/jobs`}>
                             <ArrowLeft className="h-4 w-4 mr-2" />
                             Back to Jobs
                         </Link>

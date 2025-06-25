@@ -6,7 +6,7 @@ import { applications, documents } from '@/lib/db/schema/applications'
 import { eq, and } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { uploadFile, validateFileType, validateFileSize } from '@/lib/services/blob-storage-service'
-import { getOrganization } from '@workos-inc/authkit-nextjs'
+import { getJobStages, getJobApplicationsWithRelations } from '@/lib/services/job-service'
 
 export async function submitApplication(formData: FormData) {
   try {
@@ -58,15 +58,6 @@ export async function submitApplication(formData: FormData) {
       return {
         success: false,
         error: 'Job is not accepting applications'
-      }
-    }
-
-    // Get organization details from WorkOS
-    const organization = await getOrganization({ organizationId: job.organizationId })
-    if (!organization) {
-      return {
-        success: false,
-        error: 'Organization not found'
       }
     }
 
@@ -175,5 +166,25 @@ export async function submitApplication(formData: FormData) {
       success: false,
       error: 'Internal server error'
     }
+  }
+}
+
+export async function getJobStagesAction(jobId: string) {
+  try {
+    const stages = await getJobStages(jobId)
+    return { success: true, stages }
+  } catch (error) {
+    console.error('Error in getJobStagesAction:', error)
+    return { error: 'An unexpected error occurred' }
+  }
+}
+
+export async function getJobApplicationsWithRelationsAction(jobId: string) {
+  try {
+    const applications = await getJobApplicationsWithRelations(jobId)
+    return { success: true, applications }
+  } catch (error) {
+    console.error('Error in getJobApplicationsWithRelationsAction:', error)
+    return { error: 'An unexpected error occurred' }
   }
 }

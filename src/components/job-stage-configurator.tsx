@@ -46,10 +46,11 @@ export default function JobStageConfigurator({ value, onChange, templates }: Job
 
 
 
-  // Auto-select default template when templates are loaded and no stages are set
+  // Auto-select first template when templates are loaded and no stages are set
   useEffect(() => {
     if (templates.length > 0 && value.length === 0 && selectedTemplate === "") {
-      const defaultTemplate = templates.find(t => t.is_system_default);
+      // First try to find a system default template, otherwise use the first template
+      const defaultTemplate = templates.find(t => t.isSystemDefault) || templates[0];
       if (defaultTemplate) {
         setSelectedTemplate(defaultTemplate.id);
         onChange(defaultTemplate.stages);
@@ -110,7 +111,7 @@ export default function JobStageConfigurator({ value, onChange, templates }: Job
   };
 
   const resetToDefault = () => {
-    const defaultTemplate = templates.find(t => t.is_system_default);
+    const defaultTemplate = templates.find(t => t.isSystemDefault) || templates[0];
     if (defaultTemplate) {
       setSelectedTemplate(defaultTemplate.id);
       onChange(defaultTemplate.stages);
@@ -141,7 +142,7 @@ export default function JobStageConfigurator({ value, onChange, templates }: Job
                 <SelectItem key={template.id} value={template.id}>
                   <div className="flex items-center gap-2">
                     {template.name}
-                    {template.is_system_default && (
+                    {template.isSystemDefault && (
                       <Badge variant="secondary" className="text-xs">Default</Badge>
                     )}
                   </div>

@@ -1,8 +1,8 @@
 import { db } from '@/lib/db'
-import { jobs, type Job, type NewJob } from '@/lib/db/schema/jobs'
+import { jobs, jobStages, type Job, type NewJob, type JobStage } from '@/lib/db/schema/jobs'
 import { organizationLocations, organizationDepartments } from '@/lib/db/schema/organization'
-import { applications, type Application, type NewApplication } from '@/lib/db/schema/applications'
-import { eq, desc } from 'drizzle-orm'
+import { applications, applicationRecommendations, type Application, type NewApplication, type ApplicationRecommendation } from '@/lib/db/schema/applications'
+import { eq, desc, asc } from 'drizzle-orm'
 
 export interface JobWithRelations extends Job {
   location: {
@@ -15,6 +15,10 @@ export interface JobWithRelations extends Job {
   }
 }
 
+export interface ApplicationWithRelations extends Application {
+  currentStage?: JobStage | null
+  applicationRecommendations?: ApplicationRecommendation | null
+}
 
 export async function createJob(jobData: Omit<NewJob, 'id' | 'createdAt'>): Promise<Job | null> {
   try {
@@ -78,7 +82,6 @@ export async function getJob(jobId: string): Promise<JobWithRelations | null> {
     return null
   }
 }
-
 
 export async function getOrganizationJobs(organizationId: string): Promise<JobWithRelations[]> {
   try {
@@ -190,5 +193,85 @@ export async function updateApplicationStatus(applicationId: string, status: App
   } catch (error) {
     console.error('Error updating application status:', error)
     return false
+  }
+}
+
+export async function getJobStages(jobId: string): Promise<JobStage[]> {
+  try {
+    const result = await db
+      .select()
+      .from(jobStages)
+      .where(eq(jobStages.jobId, jobId))
+      .orderBy(asc(jobStages.stageOrder))
+
+    return result
+  } catch (error) {
+    console.error('Error fetching job stages:', error)
+    return []
+  }
+}
+
+export async function getJobApplicationsWithRelations(jobId: string): Promise<ApplicationWithRelations[]> {
+  try {
+    const result = await db
+      .select({
+        // Application fields
+        id: applications.id,
+        jobId: applications.jobId,
+        organizationId: applications.organizationId,
+        applicantName: applications.applicantName,
+        applicantEmail: applications.applicantEmail,
+        status: applications.status,
+        aiRecommendationStatus: applications.aiRecommendationStatus,
+        currentStageId: applications.currentStageId,
+        createdAt: applications.createdAt,
+        // Current stage fields
+        currentStage: {
+          id: jobStages.id,
+          jobId: jobStages.jobId,
+          organizationId: jobStages.organizationId,
+          name: jobStages.name,
+          description: jobStages.description,
+          stageOrder: jobStages.stageOrder,
+          isDefault: jobStages.isDefault,
+          createdAt: jobStages.createdAt,
+          updatedAt: jobStages.updatedAt,
+        },
+        // Application recommendation fields
+        applicationRecommendations: {
+          id: applicationRecommendations.id,
+          applicationId: applicationRecommendations.applicationId,
+          organizationId: applicationRecommendations.organizationId,
+          formattedApplication: applicationRecommendations.formattedApplication,
+          recommendation: applicationRecommendations.recommendation,
+          recommendationJustification: applicationRecommendations.recommendationJustification,
+          userAcceptedRecommendation: applicationRecommendations.userAcceptedRecommendation,
+          createdAt: applicationRecommendations.createdAt,
+          updatedAt: applicationRecommendations.updatedAt,
+        }
+      })
+      .from(applications)
+      .leftJoin(jobStages, eq(applications.currentStageId, jobStages.id))
+      .leftJoin(applicationRecommendations, eq(applications.id, applicationRecommendations.applicationId))
+      .where(eq(applications.jobId, jobId))
+      .orderBy(desc(applications.createdAt))
+
+    // Transform the result to match the expected interface
+    return result.map(row => ({
+      id: row.id,
+      jobId: row.jobId,
+      organizationId: row.organizationId,
+      applicantName: row.applicantName,
+      applicantEmail: row.applicantEmail,
+      status: row.status,
+      aiRecommendationStatus: row.aiRecommendationStatus,
+      currentStageId: row.currentStageId,
+      createdAt: row.createdAt,
+      currentStage: row.currentStage?.id ? row.currentStage : null,
+      applicationRecommendations: row.applicationRecommendations?.id ? row.applicationRecommendations : null,
+    }))
+  } catch (error) {
+    console.error('Error fetching job applications with relations:', error)
+    return []
   }
 }
