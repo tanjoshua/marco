@@ -1,17 +1,18 @@
-import { getOrganizationJobs, getOrganizationBySlug } from "@/lib/services/job-service"
+import { getOrganizationJobs } from "@/lib/services/job-service"
 import { MarcoFooter } from "@/components/marco-footer"
 import { JobListings } from "./job-listings"
+import { workos } from "@/lib/workos"
 
 interface JobsPageProps {
-    params: Promise<{ org: string }>
+    params: Promise<{ orgId: string }>
 }
 
 export default async function JobsPage({ params }: JobsPageProps) {
     // Await the params object to handle it asynchronously
-    const { org } = await params
+    const { orgId } = await params
     const [jobs, organization] = await Promise.all([
-        getOrganizationJobs(org),
-        getOrganizationBySlug(org)
+        getOrganizationJobs(orgId),
+        workos.organizations.getOrganization(orgId)
     ]);
     const publishedJobs = jobs.filter(job => job.status === 'published')
 
@@ -39,7 +40,7 @@ export default async function JobsPage({ params }: JobsPageProps) {
 
             <main className="flex-grow container px-4 py-8">
                 <div className="max-w-3xl mx-auto">
-                    <JobListings jobs={publishedJobs} orgSlug={org} />
+                    <JobListings jobs={publishedJobs} orgId={orgId} />
                 </div>
             </main>
 

@@ -5,14 +5,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/components/ui/button"
 import { X } from "lucide-react"
 import Link from "next/link"
-import { JobWithRelations } from "@/lib/types/database"
+import { JobWithRelations } from "@/lib/services/job-service"
 
 interface JobListingsProps {
     jobs: JobWithRelations[]
-    orgSlug: string
+    orgId: string
 }
 
-export function JobListings({ jobs, orgSlug }: JobListingsProps) {
+export function JobListings({ jobs, orgId }: JobListingsProps) {
     const [selectedDepartment, setSelectedDepartment] = useState<string>("all")
     const [selectedLocation, setSelectedLocation] = useState<string>("all")
     const [selectedJobType, setSelectedJobType] = useState<string>("all")
@@ -20,21 +20,21 @@ export function JobListings({ jobs, orgSlug }: JobListingsProps) {
     // Get unique values for filters, filtering out null/undefined values
     const departments = useMemo(() => {
         const uniqueDepartments = Array.from(new Set(
-            jobs.map(job => job.organization_departments.name).filter(Boolean)
+            jobs.map(job => job.department.name).filter(Boolean)
         )).sort()
         return uniqueDepartments as string[]
     }, [jobs])
 
     const locations = useMemo(() => {
         const uniqueLocations = Array.from(new Set(
-            jobs.map(job => job.organization_locations.name).filter(Boolean)
+            jobs.map(job => job.location.name).filter(Boolean)
         )).sort()
         return uniqueLocations as string[]
     }, [jobs])
 
     const jobTypes = useMemo(() => {
         const uniqueJobTypes = Array.from(new Set(
-            jobs.map(job => job.job_type).filter(Boolean)
+            jobs.map(job => job.jobType).filter(Boolean)
         )).sort()
         return uniqueJobTypes as string[]
     }, [jobs])
@@ -42,9 +42,9 @@ export function JobListings({ jobs, orgSlug }: JobListingsProps) {
     // Filter jobs based on selected filters
     const filteredJobs = useMemo(() => {
         return jobs.filter(job => {
-            const matchesDepartment = selectedDepartment === "all" || job.organization_departments.name === selectedDepartment
-            const matchesLocation = selectedLocation === "all" || job.organization_locations.name === selectedLocation
-            const matchesJobType = selectedJobType === "all" || job.job_type === selectedJobType
+            const matchesDepartment = selectedDepartment === "all" || job.department.name === selectedDepartment
+            const matchesLocation = selectedLocation === "all" || job.location.name === selectedLocation
+            const matchesJobType = selectedJobType === "all" || job.jobType === selectedJobType
 
             return matchesDepartment && matchesLocation && matchesJobType
         })
@@ -53,7 +53,7 @@ export function JobListings({ jobs, orgSlug }: JobListingsProps) {
     // Group jobs by department
     const jobsByDepartment = useMemo(() => {
         const grouped = filteredJobs.reduce((acc, job) => {
-            const dept = job.organization_departments.name || 'Other'
+            const dept = job.department.name || 'Other'
             if (!acc[dept]) {
                 acc[dept] = []
             }
@@ -168,13 +168,13 @@ export function JobListings({ jobs, orgSlug }: JobListingsProps) {
                             <div className="space-y-3">
                                 {departmentJobs.map((job) => {
                                     const details = [
-                                        job.organization_departments.name,
-                                        job.organization_locations.name,
-                                        job.job_type
+                                        job.department.name,
+                                        job.location.name,
+                                        job.jobType
                                     ].filter(Boolean)
 
                                     return (
-                                        <Link key={job.id} href={`/jobs/${orgSlug}/${job.id}`}>
+                                        <Link key={job.id} href={`/jobs/${orgId}/${job.id}`}>
                                             <div className="hover:bg-accent transition-all duration-200 px-4 py-3 cursor-pointer">
                                                 <h4 className="text-lg font-medium text-foreground mb-1">
                                                     {job.title}
