@@ -4,24 +4,24 @@ import { workos } from "@/lib/workos";
 import ApplicationDetailClient from "./content";
 
 interface ApplicationDetailPageProps {
-    params: Promise<{ id: string; orgId: string }>;
+    params: Promise<{ applicationId: string; id: string; orgId: string }>;
 }
 
 export default async function ApplicationDetailPage({ params }: ApplicationDetailPageProps) {
-    const { id, orgId } = await params;
+    const { applicationId, id: jobId, orgId } = await params;
 
     // Get organization details
     const org = await workos.organizations.getOrganization(orgId);
 
     // Fetch application with job and documents data
-    const applicationDetail = await getApplicationDetail(id);
+    const applicationDetail = await getApplicationDetail(applicationId);
 
     if (!applicationDetail) {
         notFound();
     }
 
-    // Verify the application belongs to this organization
-    if (applicationDetail.organizationId !== orgId) {
+    // Verify the application belongs to this organization and job
+    if (applicationDetail.organizationId !== orgId || applicationDetail.jobId !== jobId) {
         notFound();
     }
 

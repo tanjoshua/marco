@@ -348,7 +348,7 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
                 <Card
                   key={app.id}
                   className="cursor-pointer hover:shadow-md transition-shadow"
-                  onClick={() => router.push(`/dashboard/org/${organizationId}/applications/${app.id}`)}
+                  onClick={() => router.push(`/dashboard/org/${organizationId}/jobs/${jobId}/applications/${app.id}`)}
                 >
                   <CardContent className="p-4">
                     <div className="flex items-center gap-4">
@@ -434,7 +434,7 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
                             <DropdownMenuItem
                               onClick={(e) => {
                                 e.stopPropagation();
-                                router.push(`/dashboard/org/${organizationId}/applications/${app.id}`);
+                                router.push(`/dashboard/org/${organizationId}/jobs/${jobId}/applications/${app.id}`);
                               }}
                             >
                               <Eye className="h-4 w-4 mr-2" />

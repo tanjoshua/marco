@@ -97,12 +97,12 @@ export default function ApplicationDetailClient({
 
     return (
         <div className="space-y-6">
-            {/* Back to Job Button */}
+            {/* Back to Applications Button */}
             <div>
-                <Link href={`/dashboard/org/${organization.id}/jobs/${job.id}`}>
+                <Link href={`/dashboard/org/${organization.id}/jobs/${job.id}/applications`}>
                     <Button variant="ghost" size="sm">
                         <ArrowLeft className="h-4 w-4 mr-2" />
-                        Back to Job
+                        Back to Applications
                     </Button>
                 </Link>
             </div>
