@@ -162,14 +162,7 @@ export default function JobDetailClient({ job: initialJob, organization, applica
                     </div>
                 </div>
 
-                <div className="flex items-center justify-between mb-6">
-                    <div></div>
-                    <Button asChild>
-                        <Link href={`/dashboard/org/${organization.id}/jobs/${job.id}/applications`}>
-                            View Applications ({applications.length})
-                        </Link>
-                    </Button>
-                </div>
+
 
                 <div className="space-y-6">
                     {/* Public Job Page Alert */}

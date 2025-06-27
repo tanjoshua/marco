@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { getJobApplications, getJob } from "@/lib/services/job-service";
 import { workos } from "@/lib/workos";
-import ApplicationsListClient from "./content";
+import ApplicationJobTabs from "./tabs";
 
 interface ApplicationsPageProps {
     params: Promise<{ id: string, orgId: string }>;
@@ -21,7 +21,7 @@ export default async function ApplicationsPage({ params }: ApplicationsPageProps
     const applications = await getJobApplications(id);
 
     return (
-        <ApplicationsListClient
+        <ApplicationJobTabs
             job={jobData}
             organization={org}
             applications={applications}

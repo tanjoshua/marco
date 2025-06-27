@@ -24,8 +24,8 @@ import {
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
-import { ArrowLeft, FileText, Mail, Calendar, CheckCircle2, XCircle, Download } from "lucide-react";
-import { DocumentPreview } from "@/components/ui/document-preview";
+import { ArrowLeft, FileText, Mail, Calendar, CheckCircle2, XCircle, Download, User } from "lucide-react";
+import { InlineDocumentViewer } from "@/components/ui/inline-document-viewer";
 
 interface ApplicationDetailClientProps {
     application: ApplicationDetailWithRelations;
@@ -114,73 +114,63 @@ export default function ApplicationDetailClient({
                 </h1>
             </div>
 
-            {/* About This Position */}
-            <Card>
-                <CardHeader>
-                    <CardTitle>About This Position</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div className="grid grid-cols-2 gap-4 text-sm">
-                        <div className="flex justify-between">
-                            <span className="text-muted-foreground">Title:</span>
-                            <span className="font-medium">{job.title}</span>
-                        </div>
-                        <div className="flex justify-between">
-                            <span className="text-muted-foreground">Type:</span>
-                            <span className="font-medium">{job.jobType}</span>
-                        </div>
-                        {job.location && (
-                            <div className="flex justify-between">
-                                <span className="text-muted-foreground">Location:</span>
-                                <span className="font-medium">{job.location.name}</span>
-                            </div>
-                        )}
-                        {job.department && (
-                            <div className="flex justify-between">
-                                <span className="text-muted-foreground">Department:</span>
-                                <span className="font-medium">{job.department.name}</span>
-                            </div>
-                        )}
-                    </div>
-                </CardContent>
-            </Card>
 
-            <div className="grid gap-6 lg:grid-cols-2">
-                {/* Applicant Details */}
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Applicant Information</CardTitle>
-                        <CardDescription>
-                            Applied on {formatDate(application.createdAt.toISOString())}
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div className="space-y-2">
-                            <h3 className="text-xl font-medium">{application.applicantName}</h3>
+            {/* Main Layout - Split View */}
+            <div className="grid gap-6 lg:grid-cols-3">
+                {/* Left Column - Applicant Information & Documents */}
+                <div className="lg:col-span-2 space-y-6">
+                    {/* Applicant Details */}
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="flex items-center space-x-2">
+                                <User className="h-5 w-5" />
+                                <span>Applicant Information</span>
+                            </CardTitle>
+                            <CardDescription>
+                                Applied on {formatDate(application.createdAt.toISOString())}
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <div className="space-y-3">
+                                <h3 className="text-xl font-medium">{application.applicantName}</h3>
 
-                            <div className="flex items-center space-x-1 text-sm text-muted-foreground">
-                                <Mail className="h-4 w-4" />
-                                <span>{application.applicantEmail}</span>
-                            </div>
-
-                            <div className="flex items-center space-x-1 text-sm text-muted-foreground">
-                                <Calendar className="h-4 w-4" />
-                                <span>Applied {formatDate(application.createdAt.toISOString())}</span>
-                            </div>
-                        </div>
-
-                        <Separator />
-
-                        <div>
-                            <div className="flex items-center mb-3">
-                                <FileText className="h-4 w-4 mr-2" />
-                                <h3 className="font-medium">Documents</h3>
-                            </div>
-
-                            {documents.length > 0 ? (
                                 <div className="space-y-2">
-                                    {documents.map((doc) => {
-                                        // Transform to legacy format for DocumentPreview
+                                    <div className="flex items-center space-x-2 text-sm text-muted-foreground">
+                                        <Mail className="h-4 w-4" />
+                                        <span>{application.applicantEmail}</span>
+                                    </div>
+
+                                    <div className="flex items-center space-x-2 text-sm text-muted-foreground">
+                                        <Calendar className="h-4 w-4" />
+                                        <span>Applied {formatDate(application.createdAt.toISOString())}</span>
+                                    </div>
+                                </div>
+
+                                {/* Current Status */}
+                                <div className="pt-2">
+                                    <div className="text-sm font-medium mb-2">Current Status</div>
+                                    {getStatusBadge(application.status)}
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    {/* Documents */}
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="flex items-center space-x-2">
+                                <FileText className="h-5 w-5" />
+                                <span>Application Documents</span>
+                            </CardTitle>
+                            <CardDescription>
+                                Resume and other documents submitted with this application
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            {documents.length > 0 ? (
+                                <div className="space-y-4">
+                                    {documents.map((doc, index) => {
+                                        // Transform to legacy format for InlineDocumentViewer
                                         const legacyDoc = {
                                             id: doc.id,
                                             application_id: doc.applicationId,
@@ -190,91 +180,50 @@ export default function ApplicationDetailClient({
                                             document_type: doc.documentType,
                                             created_at: doc.createdAt.toISOString(),
                                         }
+
+                                        // Auto-load the first document (usually the resume)
+                                        const shouldAutoLoad = index === 0 || doc.documentType.toLowerCase().includes('resume');
+
                                         return (
-                                            <div key={doc.id} className="border rounded-lg bg-background">
-                                                <DocumentPreview document={legacyDoc}>
-                                                    <div className="flex items-center justify-between p-3 cursor-pointer hover:bg-accent transition-colors rounded-lg">
-                                                        <div className="flex items-center space-x-3">
-                                                            <FileText className="h-5 w-5 text-primary" />
-                                                            <div>
-                                                                <p className="text-sm font-medium">{doc.fileName}</p>
-                                                                <p className="text-xs text-muted-foreground capitalize">
-                                                                    {doc.documentType} • {formatDate(doc.createdAt.toISOString())}
-                                                                </p>
-                                                            </div>
-                                                        </div>
-                                                        <div className="flex items-center space-x-2">
-                                                            <Button
-                                                                variant="ghost"
-                                                                size="sm"
-                                                                onClick={async (e) => {
-                                                                    e.stopPropagation();
-                                                                    try {
-                                                                        const response = await fetch(`/api/documents/${doc.id}`);
-
-                                                                        if (!response.ok) {
-                                                                            throw new Error('Failed to download document');
-                                                                        }
-
-                                                                        const blob = await response.blob();
-                                                                        const url = URL.createObjectURL(blob);
-                                                                        const link = window.document.createElement('a');
-                                                                        link.href = url;
-                                                                        link.download = doc.fileName;
-                                                                        link.click();
-                                                                        URL.revokeObjectURL(url);
-                                                                    } catch (error) {
-                                                                        console.error('Download error:', error);
-                                                                        toast("Download failed", {
-                                                                            description: "Could not download the file"
-                                                                        });
-                                                                    }
-                                                                }}
-                                                            >
-                                                                <Download className="h-4 w-4" />
-                                                            </Button>
-                                                        </div>
-                                                    </div>
-                                                </DocumentPreview>
-                                            </div>
+                                            <InlineDocumentViewer
+                                                key={doc.id}
+                                                document={legacyDoc}
+                                                autoLoad={shouldAutoLoad}
+                                                className="w-full"
+                                            />
                                         )
                                     })}
                                 </div>
                             ) : (
-                                <p className="text-sm text-muted-foreground">
-                                    No documents uploaded with this application.
-                                </p>
+                                <div className="text-center py-12">
+                                    <FileText className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                                    <p className="text-sm text-muted-foreground">
+                                        No documents uploaded with this application.
+                                    </p>
+                                </div>
                             )}
-                        </div>
-                    </CardContent>
-                </Card>
+                        </CardContent>
+                    </Card>
+                </div>
 
-                {/* Application Status */}
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Application Status</CardTitle>
-                        <CardDescription>
-                            Manage the application status
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-6">
-                        {/* Current Status */}
-                        <div className="space-y-2">
-                            <div className="text-sm font-medium">Current Status</div>
-                            <div>
-                                {getStatusBadge(application.status)}
-                            </div>
-                        </div>
-
-                        {/* Update Status */}
-                        <div className="space-y-2">
-                            <div className="text-sm font-medium">Update Status</div>
-                            <div className="flex space-x-2">
+                {/* Right Column - Actions */}
+                <div className="lg:col-span-1">
+                    <Card className="h-fit sticky top-6">
+                        <CardHeader>
+                            <CardTitle>Actions</CardTitle>
+                            <CardDescription>
+                                Update status and manage this application
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-6">
+                            {/* Update Status */}
+                            <div className="space-y-2">
+                                <div className="text-sm font-medium">Update Status</div>
                                 <Select
                                     disabled={updating}
                                     onValueChange={(value) => updateStatus(value as 'submitted' | 'under_review' | 'interview' | 'accepted' | 'rejected')}
                                 >
-                                    <SelectTrigger className="w-[200px]">
+                                    <SelectTrigger className="w-full">
                                         <SelectValue placeholder="Select status" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -286,52 +235,52 @@ export default function ApplicationDetailClient({
                                     </SelectContent>
                                 </Select>
                             </div>
-                        </div>
 
-                        <Separator />
+                            <Separator />
 
-                        {/* Quick Actions */}
-                        <div className="space-y-3">
-                            <div className="text-sm font-medium">Quick Actions</div>
-                            <div className="grid grid-cols-2 gap-2">
-                                <Button
-                                    variant="outline"
-                                    className="justify-start"
-                                    onClick={() => {
-                                        window.location.href = `mailto:${application.applicantEmail}?subject=Regarding your application for ${job.title}`;
-                                    }}
-                                >
-                                    <Mail className="h-4 w-4 mr-2" />
-                                    Email Applicant
-                                </Button>
-                                <Button
-                                    variant="outline"
-                                    className="justify-start"
-                                    onClick={() => updateStatus('interview')}
-                                >
-                                    <Calendar className="h-4 w-4 mr-2" />
-                                    Schedule Interview
-                                </Button>
-                                <Button
-                                    variant="outline"
-                                    className="justify-start"
-                                    onClick={() => updateStatus('accepted')}
-                                >
-                                    <CheckCircle2 className="h-4 w-4 mr-2" />
-                                    Accept Applicant
-                                </Button>
-                                <Button
-                                    variant="outline"
-                                    className="justify-start"
-                                    onClick={() => updateStatus('rejected')}
-                                >
-                                    <XCircle className="h-4 w-4 mr-2" />
-                                    Reject Applicant
-                                </Button>
+                            {/* Quick Actions */}
+                            <div className="space-y-3">
+                                <div className="text-sm font-medium">Quick Actions</div>
+                                <div className="grid gap-2">
+                                    <Button
+                                        variant="outline"
+                                        className="justify-start w-full"
+                                        onClick={() => {
+                                            window.location.href = `mailto:${application.applicantEmail}?subject=Regarding your application for ${job.title}`;
+                                        }}
+                                    >
+                                        <Mail className="h-4 w-4 mr-2" />
+                                        Email Applicant
+                                    </Button>
+                                    <Button
+                                        variant="outline"
+                                        className="justify-start w-full"
+                                        onClick={() => updateStatus('interview')}
+                                    >
+                                        <Calendar className="h-4 w-4 mr-2" />
+                                        Schedule Interview
+                                    </Button>
+                                    <Button
+                                        variant="outline"
+                                        className="justify-start w-full text-green-600 hover:text-green-700 hover:bg-green-50"
+                                        onClick={() => updateStatus('accepted')}
+                                    >
+                                        <CheckCircle2 className="h-4 w-4 mr-2" />
+                                        Accept Applicant
+                                    </Button>
+                                    <Button
+                                        variant="outline"
+                                        className="justify-start w-full text-red-600 hover:text-red-700 hover:bg-red-50"
+                                        onClick={() => updateStatus('rejected')}
+                                    >
+                                        <XCircle className="h-4 w-4 mr-2" />
+                                        Reject Applicant
+                                    </Button>
+                                </div>
                             </div>
-                        </div>
-                    </CardContent>
-                </Card>
+                        </CardContent>
+                    </Card>
+                </div>
             </div>
         </div>
     );

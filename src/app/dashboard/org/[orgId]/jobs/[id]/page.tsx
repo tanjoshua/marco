@@ -1,7 +1,4 @@
-import { notFound } from "next/navigation";
-import { getJobApplications, getJob } from "@/lib/services/job-service";
-import JobDetailClient from "./content";
-import { workos } from "@/lib/workos";
+import { redirect } from "next/navigation";
 
 interface JobDetailPageProps {
   params: Promise<{ id: string, orgId: string }>;
@@ -10,21 +7,6 @@ interface JobDetailPageProps {
 export default async function JobDetailPage({ params }: JobDetailPageProps) {
   const { id, orgId } = await params;
 
-  const org = await workos.organizations.getOrganization(orgId);
-
-  const jobData = await getJob(id);
-
-  if (!jobData) {
-    notFound();
-  }
-
-  const applications = await getJobApplications(id);
-
-  return (
-    <JobDetailClient
-      job={jobData}
-      organization={org}
-      applications={applications}
-    />
-  );
+  // Redirect to the applications page which has the tabs
+  redirect(`/dashboard/org/${orgId}/jobs/${id}/applications`);
 }

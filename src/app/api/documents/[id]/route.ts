@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getUser } from '@workos-inc/authkit-nextjs'
+import { withAuth } from '@workos-inc/authkit-nextjs'
+import { workos } from '@/lib/workos'
 import { db } from '@/lib/db'
 import { documents, applications } from '@/lib/db/schema/applications'
 import { eq } from 'drizzle-orm'
@@ -12,10 +13,12 @@ export async function GET(
     const { id } = await params
     
     // Get the current user from WorkOS
-    const { user, organizationId } = await getUser()
-    if (!user || !organizationId) {
+    const userInfo = await withAuth({ ensureSignedIn: true })
+    if (!userInfo || !userInfo.user) {
       return new NextResponse('Unauthorized', { status: 401 })
     }
+
+    const user = userInfo.user
 
     // Get document details and verify access
     const documentResult = await db
@@ -36,6 +39,12 @@ export async function GET(
     }
 
     const document = documentResult[0]
+
+    // Get organization ID from user's active organization
+    const organizationId = userInfo.organizationId
+    if (!organizationId) {
+      return new NextResponse('No organization access', { status: 403 })
+    }
 
     // Verify user has access to this organization
     if (document.organizationId !== organizationId) {
