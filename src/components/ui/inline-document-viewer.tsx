@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { FileText, Download, Loader2, AlertCircle, Eye, EyeOff } from 'lucide-react';
+import { FileText, Download, Loader2, AlertCircle, Eye, EyeOff, Maximize2, X } from 'lucide-react';
 import { Document } from '@/lib/types/database';
 import { toast } from 'sonner';
 import Image from 'next/image';
@@ -18,6 +18,7 @@ export function InlineDocumentViewer({ document, className = "", autoLoad = fals
     const [previewUrl, setPreviewUrl] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [isExpanded, setIsExpanded] = useState(autoLoad);
+    const [isFullScreen, setIsFullScreen] = useState(false);
 
     const loadDocument = async () => {
         if (previewUrl) return; // Already loaded
@@ -48,11 +49,24 @@ export function InlineDocumentViewer({ document, className = "", autoLoad = fals
         }
     };
 
-    const handleToggleExpanded = () => {
+    const handleToggleExpanded = (e?: React.MouseEvent) => {
+        e?.stopPropagation();
         if (!isExpanded && !previewUrl) {
             loadDocument();
         }
         setIsExpanded(!isExpanded);
+    };
+
+    const handleFullScreen = (e?: React.MouseEvent) => {
+        e?.stopPropagation();
+        if (!previewUrl) {
+            loadDocument();
+        }
+        setIsFullScreen(true);
+    };
+
+    const handleCloseFullScreen = () => {
+        setIsFullScreen(false);
     };
 
     useEffect(() => {
@@ -67,7 +81,25 @@ export function InlineDocumentViewer({ document, className = "", autoLoad = fals
         };
     }, [autoLoad]);
 
-    const handleDownload = async () => {
+    // Handle escape key to close full screen
+    useEffect(() => {
+        const handleEscapeKey = (event: KeyboardEvent) => {
+            if (event.key === 'Escape' && isFullScreen) {
+                handleCloseFullScreen();
+            }
+        };
+
+        if (isFullScreen) {
+            window.document.addEventListener('keydown', handleEscapeKey);
+        }
+
+        return () => {
+            window.document.removeEventListener('keydown', handleEscapeKey);
+        };
+    }, [isFullScreen]);
+
+    const handleDownload = async (e?: React.MouseEvent) => {
+        e?.stopPropagation();
         try {
             const response = await fetch(`/api/documents/${document.id}`);
 
@@ -98,9 +130,23 @@ export function InlineDocumentViewer({ document, className = "", autoLoad = fals
     const isImage = () => ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(getFileExtension() || '');
 
     return (
-        <div className={`border rounded-lg bg-background ${className}`}>
+        <div
+            className={`border rounded-lg bg-background cursor-pointer group relative ${className}`}
+            onClick={handleFullScreen}
+            title="Click to view in full screen"
+        >
+            {/* Full screen overlay hint for entire card */}
+            {isExpanded && previewUrl && (
+                <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors duration-200 rounded-lg z-10 flex items-center justify-center opacity-0 group-hover:opacity-100">
+                    <div className="bg-black/75 text-white px-3 py-2 rounded-lg text-sm flex items-center space-x-2">
+                        <Maximize2 className="h-4 w-4" />
+                        <span>Click to view full screen</span>
+                    </div>
+                </div>
+            )}
+
             {/* Document Header */}
-            <div className="flex items-center justify-between p-4 border-b">
+            <div className="flex items-center justify-between p-4 border-b relative z-20">
                 <div className="flex items-center space-x-3">
                     <FileText className="h-5 w-5 text-primary" />
                     <div>
@@ -131,6 +177,16 @@ export function InlineDocumentViewer({ document, className = "", autoLoad = fals
                             </>
                         )}
                     </Button>
+                    {(isExpanded && previewUrl) && (
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={handleFullScreen}
+                            title="View in full screen"
+                        >
+                            <Maximize2 className="h-4 w-4" />
+                        </Button>
+                    )}
                     <Button
                         variant="ghost"
                         size="sm"
@@ -143,7 +199,7 @@ export function InlineDocumentViewer({ document, className = "", autoLoad = fals
 
             {/* Document Content */}
             {isExpanded && (
-                <div className="p-4">
+                <div className="p-4 relative z-20">
                     {isLoading ? (
                         <div className="flex items-center justify-center h-96">
                             <div className="text-center space-y-4">
@@ -223,6 +279,98 @@ export function InlineDocumentViewer({ document, className = "", autoLoad = fals
                             </Button>
                         </div>
                     )}
+                </div>
+            )}
+
+            {/* Full Screen Modal */}
+            {isFullScreen && previewUrl && (
+                <div
+                    className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center"
+                    onClick={handleCloseFullScreen}
+                >
+                    {/* Close button */}
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            handleCloseFullScreen();
+                        }}
+                        className="absolute top-4 right-4 z-10 text-white hover:bg-white/20"
+                    >
+                        <X className="h-6 w-6" />
+                    </Button>
+
+                    {/* Document header in full screen */}
+                    <div className="absolute top-4 left-4 z-10 text-white">
+                        <div className="flex items-center space-x-2">
+                            <FileText className="h-5 w-5" />
+                            <span className="text-sm font-medium">{document.file_name}</span>
+                        </div>
+                    </div>
+
+                    {/* Download button in full screen */}
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            handleDownload(e);
+                        }}
+                        className="absolute top-4 right-16 z-10 text-white hover:bg-white/20"
+                    >
+                        <Download className="h-5 w-5" />
+                    </Button>
+
+                    {/* Full screen document content - prevent close on content click */}
+                    <div
+                        className="w-full h-full p-16 flex items-center justify-center"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        {isPDF() ? (
+                            <embed
+                                src={previewUrl}
+                                type="application/pdf"
+                                className="w-full h-full rounded-lg"
+                            />
+                        ) : isImage() ? (
+                            <Image
+                                src={previewUrl}
+                                alt={document.file_name}
+                                width={1200}
+                                height={800}
+                                className="max-w-full max-h-full object-contain"
+                                unoptimized={true}
+                            />
+                        ) : (
+                            <div className="flex items-center justify-center h-full bg-background/10 rounded-lg border border-white/20">
+                                <div className="text-center space-y-4">
+                                    <FileText className="h-16 w-16 mx-auto text-white" />
+                                    <div>
+                                        <p className="font-medium text-white text-lg">
+                                            Preview not available
+                                        </p>
+                                        <p className="text-white/80">
+                                            This file type cannot be previewed in the browser.
+                                        </p>
+                                        <p className="text-white/80">
+                                            Please download the file to view it.
+                                        </p>
+                                    </div>
+                                    <Button
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleDownload(e);
+                                        }}
+                                        variant="secondary"
+                                    >
+                                        <Download className="h-4 w-4 mr-2" />
+                                        Download File
+                                    </Button>
+                                </div>
+                            </div>
+                        )}
+                    </div>
                 </div>
             )}
         </div>
