@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { FileText, Eye, Download, Loader2, AlertCircle } from 'lucide-react';
-import { Document } from '@/lib/types/database';
+import { Document } from '@/lib/db/schema/applications';
 import { toast } from 'sonner';
 import Image from 'next/image';
 
@@ -64,7 +64,7 @@ export function DocumentPreview({ document, children }: DocumentPreviewProps) {
             const url = URL.createObjectURL(blob);
             const link = window.document.createElement('a');
             link.href = url;
-            link.download = document.file_name;
+            link.download = document.fileName;
             link.click();
             URL.revokeObjectURL(url);
         } catch (error) {
@@ -73,7 +73,7 @@ export function DocumentPreview({ document, children }: DocumentPreviewProps) {
     };
 
     const getFileExtension = () => {
-        return document.file_name.split('.').pop()?.toLowerCase();
+        return document.fileName.split('.').pop()?.toLowerCase();
     };
 
     const isPDF = () => getFileExtension() === 'pdf';
@@ -103,7 +103,7 @@ export function DocumentPreview({ document, children }: DocumentPreviewProps) {
                     <DialogTitle className="flex items-center justify-between">
                         <div className="flex items-center space-x-2">
                             <FileText className="h-5 w-5" />
-                            <span>{document.file_name}</span>
+                            <span>{document.fileName}</span>
                         </div>
                         <Button
                             variant="outline"
@@ -136,7 +136,7 @@ export function DocumentPreview({ document, children }: DocumentPreviewProps) {
                                 <div className="flex justify-center">
                                     <Image
                                         src={previewUrl}
-                                        alt={document.file_name}
+                                        alt={document.fileName}
                                         width={800}
                                         height={600}
                                         className="max-w-full max-h-96 object-contain rounded-lg border"

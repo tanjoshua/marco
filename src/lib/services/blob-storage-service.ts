@@ -38,19 +38,6 @@ export async function uploadFile(
   }
 }
 
-export async function deleteFile(pathname: string): Promise<void> {
-  try {
-    await del(pathname)
-  } catch (error) {
-    console.error('Error deleting file from Vercel Blob:', error)
-    throw new Error('Failed to delete file')
-  }
-}
-
-export function getFileUrl(pathname: string): string {
-  // Vercel Blob URLs follow a predictable pattern
-  return `https://blob.vercel-storage.com/${pathname}`
-}
 
 export function validateFileType(file: File): boolean {
   const allowedTypes = [

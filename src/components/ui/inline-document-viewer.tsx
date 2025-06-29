@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { FileText, Download, Loader2, AlertCircle, Eye, EyeOff, Maximize2, X } from 'lucide-react';
-import { Document } from '@/lib/types/database';
+import { Document } from '@/lib/db/schema/applications';
 import { toast } from 'sonner';
 import Image from 'next/image';
 
@@ -111,7 +111,7 @@ export function InlineDocumentViewer({ document, className = "", autoLoad = fals
             const url = URL.createObjectURL(blob);
             const link = window.document.createElement('a');
             link.href = url;
-            link.download = document.file_name;
+            link.download = document.fileName;
             link.click();
             URL.revokeObjectURL(url);
         } catch (error) {
@@ -123,7 +123,7 @@ export function InlineDocumentViewer({ document, className = "", autoLoad = fals
     };
 
     const getFileExtension = () => {
-        return document.file_name.split('.').pop()?.toLowerCase();
+        return document.fileName.split('.').pop()?.toLowerCase();
     };
 
     const isPDF = () => getFileExtension() === 'pdf';
@@ -150,9 +150,9 @@ export function InlineDocumentViewer({ document, className = "", autoLoad = fals
                 <div className="flex items-center space-x-3">
                     <FileText className="h-5 w-5 text-primary" />
                     <div>
-                        <p className="text-sm font-medium">{document.file_name}</p>
+                        <p className="text-sm font-medium">{document.fileName}</p>
                         <p className="text-xs text-muted-foreground capitalize">
-                            {document.document_type}
+                            {document.documentType}
                         </p>
                     </div>
                 </div>
@@ -219,7 +219,7 @@ export function InlineDocumentViewer({ document, className = "", autoLoad = fals
                                 <div className="flex justify-center">
                                     <Image
                                         src={previewUrl}
-                                        alt={document.file_name}
+                                        alt={document.fileName}
                                         width={800}
                                         height={600}
                                         className="max-w-full max-h-[600px] object-contain rounded-lg border"
@@ -305,7 +305,7 @@ export function InlineDocumentViewer({ document, className = "", autoLoad = fals
                     <div className="absolute top-4 left-4 z-10 text-white">
                         <div className="flex items-center space-x-2">
                             <FileText className="h-5 w-5" />
-                            <span className="text-sm font-medium">{document.file_name}</span>
+                            <span className="text-sm font-medium">{document.fileName}</span>
                         </div>
                     </div>
 
@@ -336,7 +336,7 @@ export function InlineDocumentViewer({ document, className = "", autoLoad = fals
                         ) : isImage() ? (
                             <Image
                                 src={previewUrl}
-                                alt={document.file_name}
+                                alt={document.fileName}
                                 width={1200}
                                 height={800}
                                 className="max-w-full max-h-full object-contain"
