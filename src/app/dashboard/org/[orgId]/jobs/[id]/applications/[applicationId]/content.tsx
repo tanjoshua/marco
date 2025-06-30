@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
-import { ArrowLeft, FileText, Mail, Calendar, CheckCircle2, XCircle, Download, User } from "lucide-react";
+import { ArrowLeft, FileText, Mail, Calendar, CheckCircle2, XCircle, Download, User, Loader2, AlertCircle } from "lucide-react";
 import { InlineDocumentViewer } from "@/components/ui/inline-document-viewer";
 
 interface ApplicationDetailClientProps {
@@ -170,24 +170,13 @@ export default function ApplicationDetailClient({
                             {documents.length > 0 ? (
                                 <div className="space-y-4">
                                     {documents.map((doc, index) => {
-                                        // Transform to legacy format for InlineDocumentViewer
-                                        const legacyDoc = {
-                                            id: doc.id,
-                                            application_id: doc.applicationId,
-                                            organization_id: doc.organizationId,
-                                            file_name: doc.fileName,
-                                            file_path: doc.filePath,
-                                            document_type: doc.documentType,
-                                            created_at: doc.createdAt.toISOString(),
-                                        }
-
                                         // Auto-load the first document (usually the resume)
                                         const shouldAutoLoad = index === 0 || doc.documentType.toLowerCase().includes('resume');
 
                                         return (
                                             <InlineDocumentViewer
                                                 key={doc.id}
-                                                document={legacyDoc}
+                                                document={doc}
                                                 autoLoad={shouldAutoLoad}
                                                 className="w-full"
                                             />
@@ -206,9 +195,105 @@ export default function ApplicationDetailClient({
                     </Card>
                 </div>
 
-                {/* Right Column - Actions */}
-                <div className="lg:col-span-1">
-                    <Card className="h-fit sticky top-6">
+                {/* Right Column - AI Recommendation & Actions */}
+                <div className="lg:col-span-1 space-y-6">
+                    {/* AI Recommendation */}
+                    {application.aiRecommendationStatus !== 'not_started' && (
+                        <Card className="h-fit sticky top-6">
+                            <CardHeader>
+                                <CardTitle className="flex items-center space-x-2">
+                                    <CheckCircle2 className="h-5 w-5" />
+                                    <span>AI Recommendation</span>
+                                </CardTitle>
+                                <CardDescription>
+                                    AI analysis of this application
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent className="space-y-4">
+                                {application.aiRecommendationStatus === 'processing' ? (
+                                    <div className="flex items-center gap-3 p-4 bg-blue-50 rounded-lg border border-blue-200">
+                                        <Loader2 className="h-5 w-5 text-blue-500 animate-spin" />
+                                        <div>
+                                            <p className="text-sm font-medium text-blue-900">AI Analysis in Progress</p>
+                                            <p className="text-xs text-blue-700">This may take a few moments...</p>
+                                        </div>
+                                    </div>
+                                ) : application.aiRecommendationStatus === 'completed' && application.applicationRecommendations ? (
+                                    <div className="space-y-3">
+                                        <div className={`p-4 rounded-lg border ${application.applicationRecommendations.recommendation === 'move_to_next_stage'
+                                            ? 'bg-green-50 border-green-200'
+                                            : application.applicationRecommendations.recommendation === 'maybe'
+                                                ? 'bg-yellow-50 border-yellow-200'
+                                                : 'bg-red-50 border-red-200'
+                                            }`}>
+                                            <div className="flex items-start gap-3 mb-3">
+                                                {application.applicationRecommendations.recommendation === 'move_to_next_stage' ? (
+                                                    <CheckCircle2 className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
+                                                ) : application.applicationRecommendations.recommendation === 'maybe' ? (
+                                                    <AlertCircle className="h-5 w-5 text-yellow-600 mt-0.5 flex-shrink-0" />
+                                                ) : (
+                                                    <XCircle className="h-5 w-5 text-red-600 mt-0.5 flex-shrink-0" />
+                                                )}
+                                                <div className="flex-1">
+                                                    <p className={`text-sm font-medium mb-1 ${application.applicationRecommendations.recommendation === 'move_to_next_stage'
+                                                        ? 'text-green-900'
+                                                        : application.applicationRecommendations.recommendation === 'maybe'
+                                                            ? 'text-yellow-900'
+                                                            : 'text-red-900'
+                                                        }`}>
+                                                        {application.applicationRecommendations.recommendation === 'move_to_next_stage'
+                                                            ? 'Recommend: Advance to Next Stage'
+                                                            : application.applicationRecommendations.recommendation === 'maybe'
+                                                                ? 'Recommend: Maybe - Needs Review'
+                                                                : 'Recommend: Decline Application'
+                                                        }
+                                                    </p>
+                                                    <p className={`text-xs leading-relaxed ${application.applicationRecommendations.recommendation === 'move_to_next_stage'
+                                                        ? 'text-green-700'
+                                                        : application.applicationRecommendations.recommendation === 'maybe'
+                                                            ? 'text-yellow-700'
+                                                            : 'text-red-700'
+                                                        }`}>
+                                                        {application.applicationRecommendations.recommendationJustification}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* Accept/Reject Recommendation */}
+                                        {!application.applicationRecommendations.userAcceptedRecommendation && (
+                                            <div className="flex flex-col gap-2">
+                                                <Button
+                                                    size="sm"
+                                                    variant="default"
+                                                    className="text-xs w-full"
+                                                    onClick={() => {
+                                                        // TODO: Implement accept recommendation
+                                                        toast.success("Recommendation accepted");
+                                                    }}
+                                                >
+                                                    Accept Recommendation
+                                                </Button>
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    className="text-xs w-full"
+                                                    onClick={() => {
+                                                        // TODO: Implement reject recommendation
+                                                        toast.success("Recommendation noted but not followed");
+                                                    }}
+                                                >
+                                                    Don't Follow
+                                                </Button>
+                                            </div>
+                                        )}
+                                    </div>
+                                ) : null}
+                            </CardContent>
+                        </Card>
+                    )}
+
+                    <Card className="h-fit">
                         <CardHeader>
                             <CardTitle>Actions</CardTitle>
                             <CardDescription>

@@ -23,6 +23,7 @@ export interface ApplicationWithRelations extends Application {
 export interface ApplicationDetailWithRelations extends Application {
   job: JobWithRelations
   documents: Document[]
+  applicationRecommendations?: ApplicationRecommendation | null
 }
 
 export async function createJob(jobData: Omit<NewJob, 'id' | 'createdAt'>): Promise<Job | null> {
@@ -309,10 +310,18 @@ export async function getApplicationDetail(applicationId: string): Promise<Appli
       .where(eq(documents.applicationId, applicationId))
       .orderBy(desc(documents.createdAt))
 
+    // Get AI recommendation for this application
+    const recommendationResult = await db
+      .select()
+      .from(applicationRecommendations)
+      .where(eq(applicationRecommendations.applicationId, applicationId))
+      .limit(1)
+
     return {
       ...application,
       job,
-      documents: documentsResult
+      documents: documentsResult,
+      applicationRecommendations: recommendationResult[0] || null
     }
   } catch (error) {
     console.error('Error fetching application detail:', error)

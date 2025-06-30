@@ -27,7 +27,7 @@ export const applicationRecommendations = pgTable('application_recommendations',
   formattedApplication: text('formatted_application').notNull(),
   recommendation: recommendationTypeEnum('recommendation').notNull(),
   recommendationJustification: text('recommendation_justification').notNull(),
-  userAcceptedRecommendation: boolean('user_accepted_recommendation').default(false).notNull(),
+  userAcceptedRecommendation: boolean('user_accepted_recommendation'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 })

@@ -4,8 +4,10 @@ import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { type JobStage } from "@/lib/db/schema/jobs";
 import { type ApplicationWithRelations } from "@/lib/services/job-service";
-import { getJobStagesAction, getJobApplicationsWithRelationsAction } from "@/lib/actions/application-actions";
+import { getJobStagesAction, getJobApplicationsWithRelationsAction, testAiRecommendation, updateRecommendationAcceptance } from "@/lib/actions/application-actions";
 import { moveApplicationToStage } from "@/lib/actions/stage-actions";
+import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 
 // UI Components
 import { Button } from "@/components/ui/button";
@@ -23,6 +25,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSeparator
 } from "@/components/ui/dropdown-menu";
 import {
   Users,
@@ -36,9 +39,95 @@ import {
   Eye,
   UserCheck,
   UserX,
-  ChevronDown
+  ChevronDown,
+  Brain,
+  MoreHorizontal,
+  MoveRight,
+  Bot,
+  XCircle,
+  HelpCircle
 } from "lucide-react";
-import { toast } from "sonner";
+
+// Helper functions for AI recommendation colors
+const getRecommendationBgClass = (recommendation?: string) => {
+  switch (recommendation) {
+    case 'move_to_next_stage':
+      return 'bg-green-50 dark:bg-green-950';
+    case 'maybe':
+      return 'bg-yellow-50 dark:bg-yellow-950';
+    case 'no':
+      return 'bg-red-50 dark:bg-red-950';
+    default:
+      return 'bg-muted';
+  }
+};
+
+const getRecommendationBorderClass = (recommendation?: string) => {
+  switch (recommendation) {
+    case 'move_to_next_stage':
+      return 'border-green-200 dark:border-green-800';
+    case 'maybe':
+      return 'border-yellow-200 dark:border-yellow-800';
+    case 'no':
+      return 'border-red-200 dark:border-red-800';
+    default:
+      return 'border-border';
+  }
+};
+
+const getRecommendationIconClass = (recommendation?: string, fallbackColor?: string, animate?: boolean) => {
+  const baseClass = 'h-4 w-4 mt-0.5 flex-shrink-0';
+  const colorClass = (() => {
+    switch (recommendation) {
+      case 'move_to_next_stage':
+        return 'text-green-600 dark:text-green-400';
+      case 'maybe':
+        return 'text-yellow-600 dark:text-yellow-400';
+      case 'no':
+        return 'text-red-600 dark:text-red-400';
+      default:
+        return fallbackColor || 'text-foreground';
+    }
+  })();
+
+  return cn(baseClass, colorClass, animate && 'animate-spin');
+};
+
+const getRecommendationTextClass = (recommendation?: string) => {
+  const baseClass = 'text-sm font-medium';
+  const colorClass = (() => {
+    switch (recommendation) {
+      case 'move_to_next_stage':
+        return 'text-green-800 dark:text-green-200';
+      case 'maybe':
+        return 'text-yellow-800 dark:text-yellow-200';
+      case 'no':
+        return 'text-red-800 dark:text-red-200';
+      default:
+        return 'text-foreground';
+    }
+  })();
+
+  return cn(baseClass, colorClass);
+};
+
+const getRecommendationJustificationClass = (recommendation?: string) => {
+  const baseClass = 'text-xs leading-relaxed mt-1';
+  const colorClass = (() => {
+    switch (recommendation) {
+      case 'move_to_next_stage':
+        return 'text-green-700 dark:text-green-300';
+      case 'maybe':
+        return 'text-yellow-700 dark:text-yellow-300';
+      case 'no':
+        return 'text-red-700 dark:text-red-300';
+      default:
+        return 'text-muted-foreground';
+    }
+  })();
+
+  return cn(baseClass, colorClass);
+};
 
 interface ApplicantStageViewProps {
   jobId: string;
@@ -52,6 +141,8 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
   const [selectedStageId, setSelectedStageId] = useState<string>("all");
   const [loading, setLoading] = useState(true);
   const [movingApplication, setMovingApplication] = useState<string | null>(null);
+  const [reviewingWithAI, setReviewingWithAI] = useState<string | null>(null);
+  const [acceptingRecommendation, setAcceptingRecommendation] = useState<string | null>(null);
 
   // Fetch stages and applications
   useEffect(() => {
@@ -144,6 +235,117 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
       toast.error("Failed to move application");
     } finally {
       setMovingApplication(null);
+    }
+  };
+
+  // Trigger AI review for an application
+  const triggerAiReview = async (applicationId: string) => {
+    try {
+      setReviewingWithAI(applicationId);
+
+      const result = await testAiRecommendation(applicationId);
+
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
+
+      // Update local state to show processing
+      setApplications(prev => prev.map(app =>
+        app.id === applicationId
+          ? { ...app, aiRecommendationStatus: 'processing' }
+          : app
+      ));
+
+      toast.success("AI review started. This may take a few moments...");
+
+      // Refresh data after a delay to pick up the completed recommendation
+      setTimeout(async () => {
+        try {
+          const applicationsResult = await getJobApplicationsWithRelationsAction(jobId);
+          if (applicationsResult.success && applicationsResult.applications) {
+            setApplications(applicationsResult.applications);
+          }
+        } catch (error) {
+          console.error("Error refreshing applications:", error);
+        }
+      }, 3000); // Wait 3 seconds then refresh
+
+    } catch (error) {
+      console.error("Error triggering AI review:", error);
+      toast.error("Failed to start AI review");
+    } finally {
+      setReviewingWithAI(null);
+    }
+  };
+
+  // Accept AI recommendation
+  const acceptRecommendation = async (applicationId: string, recommendationId: string) => {
+    try {
+      setAcceptingRecommendation(applicationId);
+
+      const result = await updateRecommendationAcceptance(recommendationId, organizationId, true);
+
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
+
+      // Update local state
+      setApplications(prev => prev.map(app =>
+        app.id === applicationId && app.applicationRecommendations
+          ? {
+            ...app,
+            applicationRecommendations: {
+              ...app.applicationRecommendations,
+              userAcceptedRecommendation: true
+            }
+          }
+          : app
+      ));
+
+      toast.success("AI recommendation accepted");
+
+    } catch (error) {
+      console.error("Error accepting recommendation:", error);
+      toast.error("Failed to accept recommendation");
+    } finally {
+      setAcceptingRecommendation(null);
+    }
+  };
+
+  // Reject AI recommendation
+  const rejectRecommendation = async (applicationId: string, recommendationId: string) => {
+    try {
+      setAcceptingRecommendation(applicationId);
+
+      const result = await updateRecommendationAcceptance(recommendationId, organizationId, false);
+
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
+
+      // Update local state to show rejection
+      setApplications(prev => prev.map(app =>
+        app.id === applicationId && app.applicationRecommendations
+          ? {
+            ...app,
+            applicationRecommendations: {
+              ...app.applicationRecommendations,
+              userAcceptedRecommendation: false
+            }
+          }
+          : app
+      ));
+
+      toast.success("AI recommendation noted but not followed");
+
+    } catch (error) {
+      console.error("Error rejecting recommendation:", error);
+      toast.error("Failed to update recommendation");
+    } finally {
+      setAcceptingRecommendation(null);
     }
   };
 
@@ -347,10 +549,91 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
               return (
                 <Card
                   key={app.id}
-                  className="cursor-pointer hover:shadow-md transition-shadow"
+                  className="cursor-pointer hover:shadow-md transition-shadow overflow-hidden pt-0"
                   onClick={() => router.push(`/dashboard/org/${organizationId}/jobs/${jobId}/applications/${app.id}`)}
+
                 >
+                  {/* AI Recommendation - Fills top of card */}
+                  {aiRecommendation && IconComponent && (
+                    <div className={cn(
+                      "pt-4 px-4 pb-4 border-b",
+                      getRecommendationBgClass(app.applicationRecommendations?.recommendation),
+                      getRecommendationBorderClass(app.applicationRecommendations?.recommendation)
+                    )}>
+                      <div className="flex items-start gap-3">
+                        <IconComponent
+                          className={getRecommendationIconClass(app.applicationRecommendations?.recommendation, aiRecommendation.color, aiRecommendation.animate)}
+                        />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className={getRecommendationTextClass(app.applicationRecommendations?.recommendation)}>
+                              {aiRecommendation.label}
+                            </span>
+                            {/* Action buttons */}
+                            <div className="flex items-center gap-1">
+                              {app.applicationRecommendations?.userAcceptedRecommendation === true ? (
+                                <Badge variant="outline" className="text-xs bg-background">
+                                  Accepted
+                                </Badge>
+                              ) : app.applicationRecommendations?.userAcceptedRecommendation === false ? (
+                                <Badge variant="outline" className="text-xs bg-background">
+                                  Noted
+                                </Badge>
+                              ) : (
+                                <div className="flex gap-1">
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-6 text-xs flex-shrink-0"
+                                    disabled={acceptingRecommendation === app.id}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      if (app.applicationRecommendations?.id) {
+                                        acceptRecommendation(app.id, app.applicationRecommendations.id);
+                                      }
+                                    }}
+                                  >
+                                    {acceptingRecommendation === app.id ? (
+                                      <Loader2 className="h-3 w-3 animate-spin" />
+                                    ) : (
+                                      'Accept'
+                                    )}
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-6 text-xs flex-shrink-0"
+                                    disabled={acceptingRecommendation === app.id}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      if (app.applicationRecommendations?.id) {
+                                        rejectRecommendation(app.id, app.applicationRecommendations.id);
+                                      }
+                                    }}
+                                  >
+                                    {acceptingRecommendation === app.id ? (
+                                      <Loader2 className="h-3 w-3 animate-spin" />
+                                    ) : (
+                                      'Note'
+                                    )}
+                                  </Button>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                          {/* AI Justification */}
+                          {app.applicationRecommendations?.recommendationJustification && (
+                            <p className={getRecommendationJustificationClass(app.applicationRecommendations?.recommendation)}>
+                              {app.applicationRecommendations.recommendationJustification}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
                   <CardContent className="p-4">
+                    {/* Main applicant info and actions container */}
                     <div className="flex items-center gap-4">
                       {/* Main Info */}
                       <div className="flex-1 min-w-0">
@@ -376,34 +659,6 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
                             <span>Applied {new Date(app.createdAt).toLocaleDateString()}</span>
                           </div>
                         </div>
-
-                        {/* AI Recommendation */}
-                        {aiRecommendation && IconComponent && (
-                          <div className="flex items-center gap-2 mt-2 p-2 bg-muted/50 rounded-md">
-                            <IconComponent
-                              className={`h-4 w-4 ${aiRecommendation.color} ${aiRecommendation.animate ? 'animate-spin' : ''
-                                }`}
-                            />
-                            <span className="text-sm font-medium text-muted-foreground">
-                              {aiRecommendation.label}
-                            </span>
-                            {app.applicationRecommendations?.userAcceptedRecommendation === false && (
-                              <div className="ml-auto">
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  className="h-7 text-xs"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    // TODO: Implement accept recommendation
-                                  }}
-                                >
-                                  Accept
-                                </Button>
-                              </div>
-                            )}
-                          </div>
-                        )}
                       </div>
 
                       {/* Actions Dropdown */}
@@ -413,13 +668,18 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
                             <Button
                               variant="outline"
                               size="sm"
-                              disabled={movingApplication === app.id}
+                              disabled={movingApplication === app.id || reviewingWithAI === app.id}
                               className="min-w-[100px]"
                             >
                               {movingApplication === app.id ? (
                                 <>
                                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                                   Processing...
+                                </>
+                              ) : reviewingWithAI === app.id ? (
+                                <>
+                                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                  AI Review...
                                 </>
                               ) : (
                                 <>
@@ -440,6 +700,29 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
                               <Eye className="h-4 w-4 mr-2" />
                               View Application
                             </DropdownMenuItem>
+
+                            {/* Review with AI - only show if AI review hasn't been started */}
+                            {app.aiRecommendationStatus === 'not_started' && (
+                              <DropdownMenuItem
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  triggerAiReview(app.id);
+                                }}
+                                disabled={reviewingWithAI === app.id}
+                              >
+                                {reviewingWithAI === app.id ? (
+                                  <>
+                                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                    Starting AI Review...
+                                  </>
+                                ) : (
+                                  <>
+                                    <Brain className="h-4 w-4 mr-2" />
+                                    Review with AI
+                                  </>
+                                )}
+                              </DropdownMenuItem>
+                            )}
 
                             {/* Quick Actions */}
                             {nextStage && (
