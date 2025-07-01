@@ -1,7 +1,7 @@
 import { relations } from 'drizzle-orm'
 import { organizationLocations, organizationDepartments } from './organization'
 import { jobs, jobStages } from './jobs'
-import { applications, applicationRecommendations, applicationStageHistory, documents } from './applications'
+import { applications, applicationRecommendations, documents } from './applications'
 
 // Organization relations
 export const organizationLocationsRelations = relations(organizationLocations, ({ many }) => ({
@@ -32,7 +32,6 @@ export const jobStagesRelations = relations(jobStages, ({ one, many }) => ({
     references: [jobs.id],
   }),
   applications: many(applications),
-  stageHistory: many(applicationStageHistory),
 }))
 
 // Application relations
@@ -47,24 +46,12 @@ export const applicationsRelations = relations(applications, ({ one, many }) => 
   }),
   recommendation: one(applicationRecommendations),
   documents: many(documents),
-  stageHistory: many(applicationStageHistory),
 }))
 
 export const applicationRecommendationsRelations = relations(applicationRecommendations, ({ one }) => ({
   application: one(applications, {
     fields: [applicationRecommendations.applicationId],
     references: [applications.id],
-  }),
-}))
-
-export const applicationStageHistoryRelations = relations(applicationStageHistory, ({ one }) => ({
-  application: one(applications, {
-    fields: [applicationStageHistory.applicationId],
-    references: [applications.id],
-  }),
-  jobStage: one(jobStages, {
-    fields: [applicationStageHistory.jobStageId],
-    references: [jobStages.id],
   }),
 }))
 

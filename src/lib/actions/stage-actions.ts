@@ -2,7 +2,7 @@
 
 import { db } from '@/lib/db'
 import { jobs, jobStages } from '@/lib/db/schema/jobs'
-import { applications, applicationStageHistory } from '@/lib/db/schema/applications'
+import { applications } from '@/lib/db/schema/applications'
 import { eq, and, asc } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { withAuth } from "@workos-inc/authkit-nextjs"
@@ -67,22 +67,6 @@ export async function moveApplicationToStage({
       .update(applications)
       .set({ currentStageId: newStageId })
       .where(eq(applications.id, applicationId))
-
-    // Add entry to stage history
-    try {
-      await db
-        .insert(applicationStageHistory)
-        .values({
-          applicationId,
-          jobStageId: newStageId,
-          organizationId: application.organizationId,
-          movedByUserId: user.id,
-          notes: notes || `Moved to ${targetStage.name}`,
-        })
-    } catch (historyError) {
-      console.error('Error creating stage history:', historyError)
-      // Don't fail the operation if history fails
-    }
 
     // Revalidate relevant pages
     revalidatePath(`/dashboard/jobs/${application.jobId}`)

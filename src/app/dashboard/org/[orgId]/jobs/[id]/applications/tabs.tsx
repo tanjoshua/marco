@@ -1,59 +1,28 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { JobWithRelations } from "@/lib/services/job-service";
+import { JobWithRelations, ApplicationWithRelations } from "@/lib/services/job-service";
 import { Organization } from "@workos-inc/node";
-import { Application } from "@/lib/db/schema";
+import { JobStage } from "@/lib/db/schema/jobs";
 import { Briefcase, Users, ArrowLeft, Copy } from "lucide-react";
 import { toast } from "sonner";
 
-// Import the content components
-import JobDetailsContent from "../job-details-content";
-import ApplicationsContent from "../applications-content";
+// Import ApplicantStageView directly
+import ApplicantStageView from "@/components/applicant-stage-view";
 
 interface ApplicationJobTabsProps {
     job: JobWithRelations;
     organization: Organization;
-    applications: Application[];
+    stages: JobStage[];
+    applications: ApplicationWithRelations[];
 }
 
-export default function ApplicationJobTabs({ job, organization, applications }: ApplicationJobTabsProps) {
-    const searchParams = useSearchParams();
-    const router = useRouter();
-    const pathname = usePathname();
-
-    const [activeTab, setActiveTab] = useState("applications");
-
-    // Handle tab from URL parameter, default to applications
-    useEffect(() => {
-        const tabParam = searchParams.get('tab');
-        if (tabParam === 'details') {
-            setActiveTab('details');
-        } else {
-            setActiveTab('applications');
-        }
-    }, [searchParams]);
-
-    const handleTabChange = (newTab: string) => {
-        setActiveTab(newTab);
-
-        // Update URL without page reload
-        const params = new URLSearchParams(searchParams);
-        if (newTab === 'details') {
-            params.set('tab', 'details');
-        } else {
-            params.delete('tab');
-        }
-
-        const newUrl = params.toString() ? `${pathname}?${params.toString()}` : pathname;
-        router.replace(newUrl);
-    };
+export default function ApplicationJobTabs({ job, organization, stages, applications }: ApplicationJobTabsProps) {
+    const activeTab = "applications"; // Always applications on this page
 
     const publicJobUrl = typeof window !== 'undefined' ? `${window.location.origin}/jobs/${organization.id}/${job.id}` : '';
 
@@ -112,37 +81,34 @@ export default function ApplicationJobTabs({ job, organization, applications }: 
                 )}
 
                 {/* Tabs */}
-                <Tabs value={activeTab} onValueChange={handleTabChange}>
+                <Tabs value={activeTab}>
                     <div className="border-b pb-0">
                         <TabsList className="grid w-full grid-cols-2 max-w-[400px] mb-4">
-                            <TabsTrigger value="details" className="flex items-center space-x-2">
-                                <Briefcase className="h-4 w-4" />
-                                <span>Job Details</span>
+                            <TabsTrigger value="details" className="flex items-center space-x-2" asChild>
+                                <Link href={`/dashboard/org/${organization.id}/jobs/${job.id}`}>
+                                    <Briefcase className="h-4 w-4" />
+                                    <span>Job Details</span>
+                                </Link>
                             </TabsTrigger>
-                            <TabsTrigger value="applications" className="flex items-center space-x-2">
-                                <Users className="h-4 w-4" />
-                                <span>Applications</span>
-                                {applications.length > 0 && (
-                                    <Badge variant="secondary" className="ml-1">
-                                        {applications.length}
-                                    </Badge>
-                                )}
+                            <TabsTrigger value="applications" className="flex items-center space-x-2" asChild>
+                                <Link href={`/dashboard/org/${organization.id}/jobs/${job.id}/applications`}>
+                                    <Users className="h-4 w-4" />
+                                    <span>Applications</span>
+                                    {applications.length > 0 && (
+                                        <Badge variant="secondary" className="ml-1">
+                                            {applications.length}
+                                        </Badge>
+                                    )}
+                                </Link>
                             </TabsTrigger>
                         </TabsList>
                     </div>
 
-                    <TabsContent value="details" className="mt-6">
-                        <JobDetailsContent
-                            job={job}
-                            organization={organization}
-                            applications={applications}
-                        />
-                    </TabsContent>
-
                     <TabsContent value="applications" className="mt-6">
-                        <ApplicationsContent
-                            job={job}
-                            organization={organization}
+                        <ApplicantStageView
+                            jobId={job.id}
+                            organizationId={organization.id}
+                            stages={stages}
                             applications={applications}
                         />
                     </TabsContent>

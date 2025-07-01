@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { type JobStage } from "@/lib/db/schema/jobs";
 import { type ApplicationWithRelations } from "@/lib/services/job-service";
-import { getJobStagesAction, getJobApplicationsWithRelationsAction, testAiRecommendation, updateRecommendationAcceptance } from "@/lib/actions/application-actions";
+import { getJobApplicationsWithRelationsAction, testAiRecommendation, updateRecommendationAcceptance } from "@/lib/actions/application-actions";
 import { moveApplicationToStage } from "@/lib/actions/stage-actions";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -126,53 +126,18 @@ const getRecommendationJustificationClass = (recommendation?: string) => {
 interface ApplicantStageViewProps {
   jobId: string;
   organizationId: string;
+  stages: JobStage[];
+  applications: ApplicationWithRelations[];
 }
 
-export default function ApplicantStageView({ jobId, organizationId }: ApplicantStageViewProps) {
+export default function ApplicantStageView({ jobId, organizationId, stages: initialStages, applications: initialApplications }: ApplicantStageViewProps) {
   const router = useRouter();
-  const [stages, setStages] = useState<JobStage[]>([]);
-  const [applications, setApplications] = useState<ApplicationWithRelations[]>([]);
-  const [selectedStageId, setSelectedStageId] = useState<string>("all");
-  const [loading, setLoading] = useState(true);
+  const [stages] = useState<JobStage[]>(initialStages);
+  const [applications, setApplications] = useState<ApplicationWithRelations[]>(initialApplications);
+  const [selectedStageId, setSelectedStageId] = useState<string>(stages.length > 0 ? stages[0].id : "all");
   const [movingApplication, setMovingApplication] = useState<string | null>(null);
   const [reviewingWithAI, setReviewingWithAI] = useState<string | null>(null);
   const [acceptingRecommendation, setAcceptingRecommendation] = useState<string | null>(null);
-
-  // Fetch stages and applications
-  useEffect(() => {
-    async function fetchData() {
-      try {
-        // Fetch job stages
-        const stagesResult = await getJobStagesAction(jobId);
-        if (stagesResult.error) {
-          toast.error(stagesResult.error);
-          return;
-        }
-
-        // Fetch applications with current stage and AI recommendation info
-        const applicationsResult = await getJobApplicationsWithRelationsAction(jobId);
-        if (applicationsResult.error) {
-          toast.error(applicationsResult.error);
-          return;
-        }
-
-        setStages(stagesResult.stages || []);
-        setApplications(applicationsResult.applications || []);
-
-        // Auto-select first stage if available
-        if (stagesResult.stages && stagesResult.stages.length > 0) {
-          setSelectedStageId(stagesResult.stages[0].id);
-        }
-      } catch (error) {
-        console.error("Error fetching data:", error);
-        toast.error("Failed to load applications");
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    fetchData();
-  }, [jobId]);
 
   // Filter applications by selected stage
   const filteredApplications = useMemo(() => {
@@ -369,7 +334,7 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
     return null;
   };
 
-  if (loading) {
+  if (stages.length === 0) {
     return (
       <Card>
         <CardHeader>
@@ -377,7 +342,7 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
             <Users className="h-5 w-5" />
             Applications by Stage
           </CardTitle>
-          <CardDescription>Loading applications...</CardDescription>
+          <CardDescription>No stages configured for this job.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
           {/* Loading Stage Buttons */}
@@ -545,7 +510,6 @@ export default function ApplicantStageView({ jobId, organizationId }: ApplicantS
                   key={app.id}
                   className="cursor-pointer hover:shadow-md transition-shadow overflow-hidden pt-0"
                   onClick={() => router.push(`/dashboard/org/${organizationId}/jobs/${jobId}/applications/${app.id}`)}
-
                 >
                   {/* AI Recommendation - Fills top of card */}
                   {aiRecommendation && IconComponent && (
