@@ -4,10 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { ApplicationDetailWithRelations, JobWithRelations } from "@/lib/services/job-service";
 import { Document } from "@/lib/db/schema/applications";
-import { notFound } from "next/navigation";
 import { toast } from "sonner";
 import { Organization } from "@workos-inc/node";
-import { ApplicationWithRelations, updateApplicationStatus } from "@/lib/services/job-service";
 import { updateRecommendationAcceptance } from "@/lib/actions/stage-actions";
 import { Badge } from "@/components/ui/badge";
 
@@ -361,7 +359,7 @@ export default function ApplicationDetailClient({
                                                     ) : (
                                                         <>
                                                             <XCircle className="h-4 w-4 mr-2" />
-                                                            Note but Don't Follow
+                                                            Note but Don&apos;t Follow
                                                         </>
                                                     )}
                                                 </Button>

@@ -1,4 +1,4 @@
-import { pgTable, pgEnum, text, timestamp, boolean, uuid } from 'drizzle-orm/pg-core'
+import { pgTable, pgEnum, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { jobs, jobStages } from './jobs'
 
 // Application-related enums
