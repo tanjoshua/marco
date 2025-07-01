@@ -237,18 +237,13 @@ export async function updateRecommendationAcceptance(
   try {
     await db
       .update(applicationRecommendations)
-      .set({ 
-        userAcceptedRecommendation: accepted,
-        updatedAt: new Date()
+      .set({
+        userAcceptanceState: accepted ? 'accepted' : 'rejected',
+        updatedAt: new Date(),
       })
-      .where(
-        and(
-          eq(applicationRecommendations.id, recommendationId),
-          eq(applicationRecommendations.organizationId, organizationId)
-        )
-      )
+      .where(eq(applicationRecommendations.id, recommendationId));
 
-    return { success: true }
+    return { success: true };
   } catch (error) {
     console.error('Error updating recommendation acceptance:', error)
     return { 
@@ -379,17 +374,17 @@ ${job.description}
 System Prompt: ${job.aiRecommendationSystemPrompt || 'No specific prompt provided'}
 `
 
-    // Insert the recommendation
-    await db
-      .insert(applicationRecommendations)
-      .values({
-        applicationId,
-        organizationId: job.organizationId,
-        formattedApplication,
-        recommendation: randomRecommendation.recommendation,
-        recommendationJustification: randomRecommendation.justification,
-        userAcceptedRecommendation: null,
-      })
+    // Create recommendation
+    await db.insert(applicationRecommendations).values({
+      applicationId: applicationId,
+      organizationId: job.organizationId,
+      formattedApplication: formattedApplication,
+      recommendation: randomRecommendation.recommendation,
+      recommendationJustification: randomRecommendation.justification,
+      userAcceptanceState: 'pending',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
 
     // Update application status to completed
     await db

@@ -5,6 +5,7 @@ import { jobs, jobStages } from './jobs'
 export const applicationStatusEnum = pgEnum('application_status', ['submitted', 'under_review', 'interview', 'accepted', 'rejected'])
 export const aiRecommendationStatusEnum = pgEnum('ai_recommendation_status', ['not_started', 'processing', 'completed'])
 export const recommendationTypeEnum = pgEnum('recommendation_type', ['move_to_next_stage', 'maybe', 'no'])
+export const userAcceptanceStateEnum = pgEnum('user_acceptance_state', ['pending', 'accepted', 'rejected'])
 
 // Applications table
 export const applications = pgTable('applications', {
@@ -27,7 +28,7 @@ export const applicationRecommendations = pgTable('application_recommendations',
   formattedApplication: text('formatted_application').notNull(),
   recommendation: recommendationTypeEnum('recommendation').notNull(),
   recommendationJustification: text('recommendation_justification').notNull(),
-  userAcceptedRecommendation: boolean('user_accepted_recommendation'),
+  userAcceptanceState: userAcceptanceStateEnum('user_acceptance_state').default('pending').notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 })

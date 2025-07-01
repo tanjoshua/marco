@@ -2,7 +2,7 @@
 
 import { db } from '@/lib/db'
 import { jobs, jobStages } from '@/lib/db/schema/jobs'
-import { applications } from '@/lib/db/schema/applications'
+import { applications, applicationRecommendations, } from '@/lib/db/schema/applications'
 import { eq, asc } from 'drizzle-orm'
 import { withAuth } from "@workos-inc/authkit-nextjs"
 
@@ -68,5 +68,26 @@ export async function getJobStages({ jobId }: GetJobStagesParams) {
   } catch (error) {
     console.error('Error in getJobStages:', error)
     return { error: 'An unexpected error occurred' }
+  }
+}
+
+export async function updateRecommendationAcceptance(
+  recommendationId: string,
+  organizationId: string,
+  isAccepted: boolean
+) {
+  try {
+    await db
+      .update(applicationRecommendations)
+      .set({
+        userAcceptanceState: isAccepted ? 'accepted' : 'rejected',
+        updatedAt: new Date(),
+      })
+      .where(eq(applicationRecommendations.id, recommendationId));
+
+    return { success: true };
+  } catch (error) {
+    console.error("Error updating recommendation acceptance:", error);
+    return { error: "Failed to update recommendation acceptance" };
   }
 }

@@ -256,7 +256,7 @@ export default function ApplicantStageView({ jobId, organizationId, stages: init
             ...app,
             applicationRecommendations: {
               ...app.applicationRecommendations,
-              userAcceptedRecommendation: true
+              userAcceptanceState: 'accepted'
             }
           }
           : app
@@ -291,7 +291,7 @@ export default function ApplicantStageView({ jobId, organizationId, stages: init
             ...app,
             applicationRecommendations: {
               ...app.applicationRecommendations,
-              userAcceptedRecommendation: false
+              userAcceptanceState: 'rejected'
             }
           }
           : app
@@ -528,16 +528,34 @@ export default function ApplicantStageView({ jobId, organizationId, stages: init
                             </span>
                             {/* Action buttons */}
                             <div className="flex items-center gap-1">
-                              {app.applicationRecommendations?.userAcceptedRecommendation === true ? (
+                              {app.applicationRecommendations?.userAcceptanceState === 'accepted' ? (
                                 <Badge variant="outline" className="text-xs bg-background">
                                   Accepted
                                 </Badge>
-                              ) : app.applicationRecommendations?.userAcceptedRecommendation === false ? (
+                              ) : app.applicationRecommendations?.userAcceptanceState === 'rejected' ? (
                                 <Badge variant="outline" className="text-xs bg-background">
                                   Noted
                                 </Badge>
                               ) : (
                                 <div className="flex gap-1">
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-6 text-xs flex-shrink-0"
+                                    disabled={acceptingRecommendation === app.id}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      if (app.applicationRecommendations?.id) {
+                                        rejectRecommendation(app.id, app.applicationRecommendations.id);
+                                      }
+                                    }}
+                                  >
+                                    {acceptingRecommendation === app.id ? (
+                                      <Loader2 className="h-3 w-3 animate-spin" />
+                                    ) : (
+                                      'Reject'
+                                    )}
+                                  </Button>
                                   <Button
                                     size="sm"
                                     variant="outline"
@@ -554,24 +572,6 @@ export default function ApplicantStageView({ jobId, organizationId, stages: init
                                       <Loader2 className="h-3 w-3 animate-spin" />
                                     ) : (
                                       'Accept'
-                                    )}
-                                  </Button>
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="h-6 text-xs flex-shrink-0"
-                                    disabled={acceptingRecommendation === app.id}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      if (app.applicationRecommendations?.id) {
-                                        rejectRecommendation(app.id, app.applicationRecommendations.id);
-                                      }
-                                    }}
-                                  >
-                                    {acceptingRecommendation === app.id ? (
-                                      <Loader2 className="h-3 w-3 animate-spin" />
-                                    ) : (
-                                      'Note'
                                     )}
                                   </Button>
                                 </div>

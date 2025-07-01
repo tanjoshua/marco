@@ -251,7 +251,7 @@ export async function getJobApplicationsWithRelations(jobId: string): Promise<Ap
           formattedApplication: applicationRecommendations.formattedApplication,
           recommendation: applicationRecommendations.recommendation,
           recommendationJustification: applicationRecommendations.recommendationJustification,
-          userAcceptedRecommendation: applicationRecommendations.userAcceptedRecommendation,
+          userAcceptanceState: applicationRecommendations.userAcceptanceState,
           createdAt: applicationRecommendations.createdAt,
           updatedAt: applicationRecommendations.updatedAt,
         }

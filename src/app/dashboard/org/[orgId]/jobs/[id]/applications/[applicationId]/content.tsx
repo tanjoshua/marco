@@ -4,6 +4,12 @@ import { useState } from "react";
 import Link from "next/link";
 import { ApplicationDetailWithRelations, JobWithRelations } from "@/lib/services/job-service";
 import { Document } from "@/lib/db/schema/applications";
+import { notFound } from "next/navigation";
+import { toast } from "sonner";
+import { Organization } from "@workos-inc/node";
+import { ApplicationWithRelations, updateApplicationStatus } from "@/lib/services/job-service";
+import { updateRecommendationAcceptance } from "@/lib/actions/stage-actions";
+import { Badge } from "@/components/ui/badge";
 
 // UI Components
 import { Button } from "@/components/ui/button";
@@ -14,7 +20,6 @@ import {
     CardHeader,
     CardTitle,
 } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import {
     Select,
     SelectContent,
@@ -23,10 +28,8 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { toast } from "sonner";
 import { ArrowLeft, FileText, Mail, Calendar, CheckCircle2, XCircle, User, Loader2, AlertCircle } from "lucide-react";
 import { InlineDocumentViewer } from "@/components/inline-document-viewer";
-import { Organization } from "@workos-inc/node";
 
 interface ApplicationDetailClientProps {
     application: ApplicationDetailWithRelations;
@@ -43,6 +46,7 @@ export default function ApplicationDetailClient({
 }: ApplicationDetailClientProps) {
     const [application, setApplication] = useState(initialApplication);
     const [updating, setUpdating] = useState(false);
+    const [isAcceptingRecommendation, setIsAcceptingRecommendation] = useState(false);
 
     const updateStatus = async (newStatus: 'submitted' | 'under_review' | 'interview' | 'accepted' | 'rejected') => {
         try {
@@ -93,6 +97,70 @@ export default function ApplicationDetailClient({
                 return <Badge className="bg-red-600 text-white hover:bg-red-700">Rejected</Badge>;
             default:
                 return <Badge variant="outline">{status}</Badge>;
+        }
+    };
+
+    const handleAcceptRecommendation = async (recommendationId: string) => {
+        try {
+            setIsAcceptingRecommendation(true);
+            const result = await updateRecommendationAcceptance(recommendationId, organization.id, true);
+
+            if (result.error) {
+                toast.error("Error", {
+                    description: result.error,
+                });
+                return;
+            }
+
+            // Update local state
+            setApplication(prev => ({
+                ...prev,
+                applicationRecommendations: prev.applicationRecommendations ? {
+                    ...prev.applicationRecommendations,
+                    userAcceptanceState: 'accepted'
+                } : null
+            }));
+
+            toast.success("Recommendation accepted");
+        } catch (error) {
+            console.error("Error accepting recommendation:", error);
+            toast.error("Error", {
+                description: "Failed to accept recommendation",
+            });
+        } finally {
+            setIsAcceptingRecommendation(false);
+        }
+    };
+
+    const handleRejectRecommendation = async (recommendationId: string) => {
+        try {
+            setIsAcceptingRecommendation(true);
+            const result = await updateRecommendationAcceptance(recommendationId, organization.id, false);
+
+            if (result.error) {
+                toast.error("Error", {
+                    description: result.error,
+                });
+                return;
+            }
+
+            // Update local state
+            setApplication(prev => ({
+                ...prev,
+                applicationRecommendations: prev.applicationRecommendations ? {
+                    ...prev.applicationRecommendations,
+                    userAcceptanceState: 'rejected'
+                } : null
+            }));
+
+            toast.success("Recommendation noted but not followed");
+        } catch (error) {
+            console.error("Error rejecting recommendation:", error);
+            toast.error("Error", {
+                description: "Failed to reject recommendation",
+            });
+        } finally {
+            setIsAcceptingRecommendation(false);
         }
     };
 
@@ -258,30 +326,44 @@ export default function ApplicationDetailClient({
                                             </div>
                                         </div>
 
-                                        {/* Accept/Reject Recommendation */}
-                                        {!application.applicationRecommendations.userAcceptedRecommendation && (
-                                            <div className="flex flex-col gap-2">
+                                        {/* AI Recommendation Actions */}
+                                        {application.applicationRecommendations && application.applicationRecommendations.userAcceptanceState === 'pending' && (
+                                            <div className="flex items-center gap-2 mt-4">
                                                 <Button
+                                                    variant="outline"
                                                     size="sm"
-                                                    variant="default"
-                                                    className="text-xs w-full"
-                                                    onClick={() => {
-                                                        // TODO: Implement accept recommendation
-                                                        toast.success("Recommendation accepted");
-                                                    }}
+                                                    onClick={() => handleAcceptRecommendation(application.applicationRecommendations!.id)}
+                                                    disabled={isAcceptingRecommendation}
                                                 >
-                                                    Accept Recommendation
+                                                    {isAcceptingRecommendation ? (
+                                                        <>
+                                                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                                            Processing...
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <CheckCircle2 className="h-4 w-4 mr-2" />
+                                                            Accept Recommendation
+                                                        </>
+                                                    )}
                                                 </Button>
                                                 <Button
-                                                    size="sm"
                                                     variant="outline"
-                                                    className="text-xs w-full"
-                                                    onClick={() => {
-                                                        // TODO: Implement reject recommendation
-                                                        toast.success("Recommendation noted but not followed");
-                                                    }}
+                                                    size="sm"
+                                                    onClick={() => handleRejectRecommendation(application.applicationRecommendations!.id)}
+                                                    disabled={isAcceptingRecommendation}
                                                 >
-                                                    Don&apos;t Follow
+                                                    {isAcceptingRecommendation ? (
+                                                        <>
+                                                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                                                            Processing...
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <XCircle className="h-4 w-4 mr-2" />
+                                                            Note but Don't Follow
+                                                        </>
+                                                    )}
                                                 </Button>
                                             </div>
                                         )}
