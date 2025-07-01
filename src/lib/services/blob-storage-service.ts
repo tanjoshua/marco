@@ -1,4 +1,4 @@
-import { put, del } from '@vercel/blob'
+import { put } from '@vercel/blob'
 
 export interface UploadResult {
   url: string

@@ -28,9 +28,8 @@ interface JobDetailClientProps {
     applications: Application[];
 }
 
-export default function JobDetailClient({ job: initialJob, organization, applications: initialApplications }: JobDetailClientProps) {
+export default function JobDetailClient({ job: initialJob, organization }: JobDetailClientProps) {
     const [job, setJob] = useState<JobWithRelations>(initialJob);
-    const [applications] = useState<Application[]>(initialApplications);
     const [isPublishing, setIsPublishing] = useState(false);
     const [isClosing, setIsClosing] = useState(false);
 

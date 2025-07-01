@@ -1,6 +1,5 @@
 "use client";
 
-import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -40,7 +39,6 @@ import {
 import { Loader2, ArrowLeft, AlertCircle } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Skeleton } from "@/components/ui/skeleton";
 import { OrganizationDepartment, OrganizationLocation, OrganizationStageTemplate } from "@/lib/db/schema";
 
 const jobTypes = [
@@ -73,7 +71,7 @@ interface EditJobClientProps {
     templates: OrganizationStageTemplate[];
 }
 
-export default function EditJobClient({ job, locations, departments, templates }: EditJobClientProps) {
+export default function EditJobClient({ job, locations, departments }: EditJobClientProps) {
     const router = useRouter();
 
     const form = useForm<JobFormValues>({

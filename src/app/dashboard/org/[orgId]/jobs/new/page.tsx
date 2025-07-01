@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import { getOrganizationStageTemplates } from "@/lib/services/stage-service";
 import NewJobClient from "./client";
 import { workos } from "@/lib/workos";

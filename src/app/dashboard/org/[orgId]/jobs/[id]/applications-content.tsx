@@ -16,12 +16,9 @@ interface ApplicationsContentProps {
 export default function ApplicationsContent({
     job,
     organization,
-    applications
 }: ApplicationsContentProps) {
     return (
         <div >
-
-            {/* Applications View */}
             <ApplicantStageView
                 jobId={job.id}
                 organizationId={organization.id}

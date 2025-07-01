@@ -143,7 +143,7 @@ export default function StageTemplatesContent({
                         <div>
                             <CardTitle>Stage Templates</CardTitle>
                             <CardDescription>
-                                Manage your organization's hiring stage templates.
+                                Manage your organization&apos;s hiring stage templates.
                             </CardDescription>
                         </div>
                         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>

@@ -24,7 +24,6 @@ import {
     LayoutDashboard,
     BriefcaseBusiness,
     Building2,
-    Settings,
     LogOut,
     ChevronUp,
     User2,

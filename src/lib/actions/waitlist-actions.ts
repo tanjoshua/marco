@@ -18,11 +18,12 @@ export async function joinWaitlist(formData: FormData) {
 
     revalidatePath('/')
     return { success: true, message: 'Successfully joined the waitlist!' }
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Database error:', error)
 
     // Check if it's a duplicate key error (PostgreSQL error code 23505)
-    if (error.code === '23505' || error.message?.includes('duplicate key')) {
+    const dbError = error as { code?: string; message?: string }
+    if (dbError.code === '23505' || dbError.message?.includes('duplicate key')) {
       return { 
         success: true, 
         message: "You're already on our waitlist! We'll keep you updated." 

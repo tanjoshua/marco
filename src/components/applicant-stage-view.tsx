@@ -25,7 +25,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  DropdownMenuSeparator
 } from "@/components/ui/dropdown-menu";
 import {
   Users,
@@ -41,11 +40,6 @@ import {
   UserX,
   ChevronDown,
   Brain,
-  MoreHorizontal,
-  MoveRight,
-  Bot,
-  XCircle,
-  HelpCircle
 } from "lucide-react";
 
 // Helper functions for AI recommendation colors

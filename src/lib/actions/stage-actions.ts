@@ -6,7 +6,6 @@ import { applications, applicationStageHistory } from '@/lib/db/schema/applicati
 import { eq, and, asc } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { withAuth } from "@workos-inc/authkit-nextjs"
-import { workos } from "@/lib/workos"
 
 export interface MoveApplicationToStageParams {
   applicationId: string
@@ -44,13 +43,6 @@ export async function moveApplicationToStage({
     }
 
     const application = applicationResult[0]
-
-    // Verify user has access to this organization via WorkOS
-    try {
-      await workos.organizations.getOrganization(application.organizationId)
-    } catch (error) {
-      return { error: 'Access denied' }
-    }
 
     // Verify the target stage exists and belongs to this job
     const targetStageResult = await db
@@ -107,68 +99,6 @@ export async function moveApplicationToStage({
   }
 }
 
-export interface GetApplicationStageHistoryParams {
-  applicationId: string
-}
-
-export async function getApplicationStageHistory({
-  applicationId
-}: GetApplicationStageHistoryParams) {
-  try {
-    // Get current user from WorkOS
-    const userInfo = await withAuth({ ensureSignedIn: true })
-    if (!userInfo || !userInfo.user) {
-      return { error: 'Authentication required' }
-    }
-
-    // Get application to verify permissions
-    const applicationResult = await db
-      .select({
-        id: applications.id,
-        organizationId: jobs.organizationId,
-      })
-      .from(applications)
-      .innerJoin(jobs, eq(applications.jobId, jobs.id))
-      .where(eq(applications.id, applicationId))
-      .limit(1)
-
-    if (applicationResult.length === 0) {
-      return { error: 'Application not found' }
-    }
-
-    const application = applicationResult[0]
-
-    // Verify user has access to this organization via WorkOS
-    try {
-      await workos.organizations.getOrganization(application.organizationId)
-    } catch (error) {
-      return { error: 'Access denied' }
-    }
-
-    // Get stage history
-    const history = await db
-      .select({
-        id: applicationStageHistory.id,
-        applicationId: applicationStageHistory.applicationId,
-        jobStageId: applicationStageHistory.jobStageId,
-        organizationId: applicationStageHistory.organizationId,
-        movedByUserId: applicationStageHistory.movedByUserId,
-        notes: applicationStageHistory.notes,
-        createdAt: applicationStageHistory.createdAt,
-        stageName: jobStages.name,
-        stageDescription: jobStages.description,
-      })
-      .from(applicationStageHistory)
-      .innerJoin(jobStages, eq(applicationStageHistory.jobStageId, jobStages.id))
-      .where(eq(applicationStageHistory.applicationId, applicationId))
-      .orderBy(asc(applicationStageHistory.createdAt))
-
-    return { success: true, history }
-  } catch (error) {
-    console.error('Error in getApplicationStageHistory:', error)
-    return { error: 'An unexpected error occurred' }
-  }
-}
 
 export interface GetJobStagesParams {
   jobId: string
@@ -194,15 +124,6 @@ export async function getJobStages({ jobId }: GetJobStagesParams) {
 
     if (jobResult.length === 0) {
       return { error: 'Job not found' }
-    }
-
-    const job = jobResult[0]
-
-    // Verify user has access to this organization via WorkOS
-    try {
-      await workos.organizations.getOrganization(job.organizationId)
-    } catch (error) {
-      return { error: 'Access denied' }
     }
 
     // Get job stages

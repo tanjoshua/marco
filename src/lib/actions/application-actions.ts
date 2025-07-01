@@ -104,7 +104,8 @@ export async function submitApplication(formData: FormData) {
 
       try {
         uploadResult = await uploadFile(resumeFile, job.organizationId, job_id, document_type || 'resume')
-      } catch (error) {
+      } catch (error){
+        console.error(error);
         return {
           success: false,
           error: 'Failed to upload document. Please try again.'

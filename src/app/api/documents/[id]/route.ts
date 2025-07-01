@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { withAuth } from '@workos-inc/authkit-nextjs'
-import { workos } from '@/lib/workos'
 import { db } from '@/lib/db'
-import { documents, applications } from '@/lib/db/schema/applications'
+import { documents } from '@/lib/db/schema/applications'
 import { eq } from 'drizzle-orm'
 
 export async function GET(

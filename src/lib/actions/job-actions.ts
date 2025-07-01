@@ -1,7 +1,7 @@
 "use server";
 
 import { db } from '@/lib/db'
-import { jobs, jobStages, type NewJob, type NewJobStage } from '@/lib/db/schema/jobs'
+import { jobs, jobStages, type NewJob } from '@/lib/db/schema/jobs'
 import { eq, and } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 
@@ -273,16 +273,7 @@ export async function deleteJob(organizationId: string, jobId: string) {
 export async function updateJob(
   organizationId: string, 
   jobId: string, 
-  jobData: {
-    title?: string;
-    description?: string;
-    jobType?: string;
-    locationId?: string;
-    departmentId?: string;
-    status?: string;
-    aiRecommendationAutorun?: boolean;
-    aiRecommendationSystemPrompt?: string;
-  }
+  jobData: Partial<Omit<NewJob, 'id' | 'organizationId' | 'createdAt'>>
 ) {
   try {
     // Validate inputs
@@ -293,7 +284,7 @@ export async function updateJob(
       }
     }
 
-    const updateData: any = { ...jobData };
+    const updateData: Partial<NewJob> = { ...jobData };
     
     // If we're publishing the job, set the publishedAt date
     if (jobData.status === 'published') {

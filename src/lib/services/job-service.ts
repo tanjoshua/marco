@@ -130,7 +130,7 @@ export async function getOrganizationJobs(organizationId: string): Promise<JobWi
 
 export async function publishJob(jobId: string): Promise<boolean> {
   try {
-    const result = await db
+    await db
       .update(jobs)
       .set({
         status: 'published',

@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import DepartmentsContent from "./content";
 import OrganizationTabs from "../tabs";
 import { workos } from "@/lib/workos";

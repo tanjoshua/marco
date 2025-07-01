@@ -57,7 +57,7 @@ export async function createStageTemplate(
         organizationId,
         name,
         description,
-        stages: stages as any, // JSON field
+        stages: stages,
         isSystemDefault,
       })
       .returning()

@@ -13,11 +13,11 @@ interface InlineDocumentViewerProps {
     autoLoad?: boolean;
 }
 
-export function InlineDocumentViewer({ document, className = "", autoLoad = false }: InlineDocumentViewerProps) {
+export function InlineDocumentViewer({ document, className = "", autoLoad = true }: InlineDocumentViewerProps) {
     const [isLoading, setIsLoading] = useState(false);
     const [previewUrl, setPreviewUrl] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
-    const [isExpanded, setIsExpanded] = useState(autoLoad);
+    const [isExpanded, setIsExpanded] = useState(true);
     const [isFullScreen, setIsFullScreen] = useState(false);
 
     const loadDocument = async () => {
@@ -70,9 +70,7 @@ export function InlineDocumentViewer({ document, className = "", autoLoad = fals
     };
 
     useEffect(() => {
-        if (autoLoad) {
-            loadDocument();
-        }
+        loadDocument();
 
         return () => {
             if (previewUrl) {

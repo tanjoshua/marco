@@ -24,14 +24,15 @@ import {
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
-import { ArrowLeft, FileText, Mail, Calendar, CheckCircle2, XCircle, Download, User, Loader2, AlertCircle } from "lucide-react";
-import { InlineDocumentViewer } from "@/components/ui/inline-document-viewer";
+import { ArrowLeft, FileText, Mail, Calendar, CheckCircle2, XCircle, User, Loader2, AlertCircle } from "lucide-react";
+import { InlineDocumentViewer } from "@/components/inline-document-viewer";
+import { Organization } from "@workos-inc/node";
 
 interface ApplicationDetailClientProps {
     application: ApplicationDetailWithRelations;
     job: JobWithRelations;
     documents: Document[];
-    organization: any; // WorkOS organization object
+    organization: Organization
 }
 
 export default function ApplicationDetailClient({
@@ -169,15 +170,12 @@ export default function ApplicationDetailClient({
                         <CardContent>
                             {documents.length > 0 ? (
                                 <div className="space-y-4">
-                                    {documents.map((doc, index) => {
-                                        // Auto-load the first document (usually the resume)
-                                        const shouldAutoLoad = index === 0 || doc.documentType.toLowerCase().includes('resume');
+                                    {documents.map((doc) => {
 
                                         return (
                                             <InlineDocumentViewer
                                                 key={doc.id}
                                                 document={doc}
-                                                autoLoad={shouldAutoLoad}
                                                 className="w-full"
                                             />
                                         )
@@ -283,7 +281,7 @@ export default function ApplicationDetailClient({
                                                         toast.success("Recommendation noted but not followed");
                                                     }}
                                                 >
-                                                    Don't Follow
+                                                    Don&apos;t Follow
                                                 </Button>
                                             </div>
                                         )}

@@ -272,7 +272,7 @@ export async function addStageTemplate(
         organizationId,
         name: trimmedName,
         description: description?.trim() || null,
-        stages: stages as any, // JSON field
+        stages: stages,
         isSystemDefault: false,
       })
       .returning()

@@ -15,8 +15,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 
 import { toast } from "sonner";
-import { ArrowLeft, PenLine, Globe, Briefcase, Building, Calendar, MapPin, Copy } from 'lucide-react';
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { PenLine, Globe, Briefcase, Building, Calendar, MapPin } from 'lucide-react';
 import { JobWithRelations } from "@/lib/services/job-service";
 import { Organization } from "@workos-inc/node";
 import { Application } from "@/lib/db/schema";
@@ -28,9 +27,8 @@ interface JobDetailsContentProps {
     applications: Application[];
 }
 
-export default function JobDetailsContent({ job: initialJob, organization, applications: initialApplications }: JobDetailsContentProps) {
+export default function JobDetailsContent({ job: initialJob, organization }: JobDetailsContentProps) {
     const [job, setJob] = useState<JobWithRelations>(initialJob);
-    const [applications] = useState<Application[]>(initialApplications);
     const [isPublishing, setIsPublishing] = useState(false);
     const [isClosing, setIsClosing] = useState(false);
 
@@ -102,7 +100,6 @@ export default function JobDetailsContent({ job: initialJob, organization, appli
         }
     };
 
-    const publicJobUrl = typeof window !== 'undefined' ? `${window.location.origin}/jobs/${organization.id}/${job.id}` : '';
 
     return (
         <div className="space-y-6">
