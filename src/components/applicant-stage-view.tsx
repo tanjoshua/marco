@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { type JobStage } from "@/lib/db/schema/jobs";
 import { type ApplicationWithRelations } from "@/lib/services/job-service";
@@ -172,7 +172,6 @@ export default function ApplicantStageView({ jobId, organizationId, stages: init
       const result = await moveApplicationToStage({
         applicationId,
         newStageId,
-        notes: 'Moved via dashboard'
       });
 
       if (result.error) {

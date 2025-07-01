@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getJob, getJobStages, getJobApplicationsWithRelations } from "@/lib/services/job-service";
+import { getJob, getJobApplicationsWithRelations } from "@/lib/services/job-service";
 import { workos } from "@/lib/workos";
 import JobTabs from "./tabs";
 
@@ -19,8 +19,7 @@ export default async function JobDetailPage({ params }: JobDetailPageProps) {
   }
 
   // Fetch stages and applications server-side for consistency
-  const [stages, applications] = await Promise.all([
-    getJobStages(id),
+  const [applications] = await Promise.all([
     getJobApplicationsWithRelations(id)
   ]);
 
@@ -28,7 +27,6 @@ export default async function JobDetailPage({ params }: JobDetailPageProps) {
     <JobTabs
       job={jobData}
       organization={org}
-      stages={stages}
       applications={applications}
     />
   );

@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { JobWithRelations, ApplicationWithRelations } from "@/lib/services/job-service";
 import { Organization } from "@workos-inc/node";
-import { JobStage } from "@/lib/db/schema/jobs";
 import { Briefcase, Users, ArrowLeft, Copy } from "lucide-react";
 import { toast } from "sonner";
 
@@ -17,11 +16,10 @@ import JobDetailsContent from "./job-details-content";
 interface JobTabsProps {
     job: JobWithRelations;
     organization: Organization;
-    stages: JobStage[];
     applications: ApplicationWithRelations[];
 }
 
-export default function JobTabs({ job, organization, stages, applications }: JobTabsProps) {
+export default function JobTabs({ job, organization, applications }: JobTabsProps) {
     const activeTab = "details"; // Always details on this page
 
     const publicJobUrl = typeof window !== 'undefined' ? `${window.location.origin}/jobs/${organization.id}/${job.id}` : '';

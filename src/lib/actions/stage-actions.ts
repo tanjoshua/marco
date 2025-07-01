@@ -3,86 +3,33 @@
 import { db } from '@/lib/db'
 import { jobs, jobStages } from '@/lib/db/schema/jobs'
 import { applications } from '@/lib/db/schema/applications'
-import { eq, and, asc } from 'drizzle-orm'
-import { revalidatePath } from 'next/cache'
+import { eq, asc } from 'drizzle-orm'
 import { withAuth } from "@workos-inc/authkit-nextjs"
 
 export interface MoveApplicationToStageParams {
   applicationId: string
   newStageId: string
-  notes?: string
 }
 
 export async function moveApplicationToStage({
   applicationId,
   newStageId,
-  notes = ''
 }: MoveApplicationToStageParams) {
   try {
-    // Get current user from WorkOS
-    const userInfo = await withAuth({ ensureSignedIn: true })
-    if (!userInfo || !userInfo.user) {
-      return { error: 'Authentication required' }
-    }
-
-    const user = userInfo.user
-
-    // Get application details to validate permissions
-    const applicationResult = await db
-      .select({
-        id: applications.id,
-        jobId: applications.jobId,
-        organizationId: applications.organizationId,
-      })
-      .from(applications)
-      .where(eq(applications.id, applicationId))
-      .limit(1)
-
-    if (applicationResult.length === 0) {
-      return { error: 'Application not found' }
-    }
-
-    const application = applicationResult[0]
-
-    // Verify the target stage exists and belongs to this job
-    const targetStageResult = await db
-      .select()
-      .from(jobStages)
-      .where(
-        and(
-          eq(jobStages.id, newStageId),
-          eq(jobStages.jobId, application.jobId)
-        )
-      )
-      .limit(1)
-
-    if (targetStageResult.length === 0) {
-      return { error: 'Invalid stage' }
-    }
-
-    const targetStage = targetStageResult[0]
-
-    // Update application's current stage
+    // Update the application's current stage
     await db
       .update(applications)
-      .set({ currentStageId: newStageId })
-      .where(eq(applications.id, applicationId))
+      .set({
+        currentStageId: newStageId,
+      })
+      .where(eq(applications.id, applicationId));
 
-    // Revalidate relevant pages
-    revalidatePath(`/dashboard/jobs/${application.jobId}`)
-    revalidatePath(`/dashboard/applications/${applicationId}`)
-
-    return {
-      success: true,
-      message: `Application moved to ${targetStage.name}`,
-      stage: targetStage,
-    }
+    return { success: true };
   } catch (error) {
-    console.error('Error in moveApplicationToStage:', error)
-    return { error: 'An unexpected error occurred' }
+    console.error("Error moving application to stage:", error);
+    return { error: "Failed to move application to stage" };
   }
 }
-
 
 export interface GetJobStagesParams {
   jobId: string
