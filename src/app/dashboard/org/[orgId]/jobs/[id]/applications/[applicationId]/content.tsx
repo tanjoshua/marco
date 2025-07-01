@@ -6,7 +6,6 @@ import { ApplicationDetailWithRelations, JobWithRelations } from "@/lib/services
 import { Document } from "@/lib/db/schema/applications";
 import { toast } from "sonner";
 import { Organization } from "@workos-inc/node";
-import { updateRecommendationAcceptance } from "@/lib/actions/stage-actions";
 import { Badge } from "@/components/ui/badge";
 
 // UI Components
@@ -26,8 +25,9 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { ArrowLeft, FileText, Mail, Calendar, CheckCircle2, XCircle, User, Loader2, AlertCircle } from "lucide-react";
+import { ArrowLeft, FileText, Mail, Calendar, CheckCircle2, XCircle, User } from "lucide-react";
 import { InlineDocumentViewer } from "@/components/inline-document-viewer";
+import AIRecommendationDisplay from "@/components/ai-recommendation-display";
 
 interface ApplicationDetailClientProps {
     application: ApplicationDetailWithRelations;
@@ -44,7 +44,16 @@ export default function ApplicationDetailClient({
 }: ApplicationDetailClientProps) {
     const [application, setApplication] = useState(initialApplication);
     const [updating, setUpdating] = useState(false);
-    const [isAcceptingRecommendation, setIsAcceptingRecommendation] = useState(false);
+
+    const handleRecommendationUpdate = (userAcceptanceState: 'accepted' | 'rejected') => {
+        setApplication(prev => ({
+            ...prev,
+            applicationRecommendations: prev.applicationRecommendations ? {
+                ...prev.applicationRecommendations,
+                userAcceptanceState
+            } : null
+        }));
+    };
 
     const updateStatus = async (newStatus: 'submitted' | 'under_review' | 'interview' | 'accepted' | 'rejected') => {
         try {
@@ -95,70 +104,6 @@ export default function ApplicationDetailClient({
                 return <Badge className="bg-red-600 text-white hover:bg-red-700">Rejected</Badge>;
             default:
                 return <Badge variant="outline">{status}</Badge>;
-        }
-    };
-
-    const handleAcceptRecommendation = async (recommendationId: string) => {
-        try {
-            setIsAcceptingRecommendation(true);
-            const result = await updateRecommendationAcceptance(recommendationId, organization.id, true);
-
-            if (result.error) {
-                toast.error("Error", {
-                    description: result.error,
-                });
-                return;
-            }
-
-            // Update local state
-            setApplication(prev => ({
-                ...prev,
-                applicationRecommendations: prev.applicationRecommendations ? {
-                    ...prev.applicationRecommendations,
-                    userAcceptanceState: 'accepted'
-                } : null
-            }));
-
-            toast.success("Recommendation accepted");
-        } catch (error) {
-            console.error("Error accepting recommendation:", error);
-            toast.error("Error", {
-                description: "Failed to accept recommendation",
-            });
-        } finally {
-            setIsAcceptingRecommendation(false);
-        }
-    };
-
-    const handleRejectRecommendation = async (recommendationId: string) => {
-        try {
-            setIsAcceptingRecommendation(true);
-            const result = await updateRecommendationAcceptance(recommendationId, organization.id, false);
-
-            if (result.error) {
-                toast.error("Error", {
-                    description: result.error,
-                });
-                return;
-            }
-
-            // Update local state
-            setApplication(prev => ({
-                ...prev,
-                applicationRecommendations: prev.applicationRecommendations ? {
-                    ...prev.applicationRecommendations,
-                    userAcceptanceState: 'rejected'
-                } : null
-            }));
-
-            toast.success("Recommendation noted but not followed");
-        } catch (error) {
-            console.error("Error rejecting recommendation:", error);
-            toast.error("Error", {
-                description: "Failed to reject recommendation",
-            });
-        } finally {
-            setIsAcceptingRecommendation(false);
         }
     };
 
@@ -263,112 +208,12 @@ export default function ApplicationDetailClient({
                 <div className="lg:col-span-1 space-y-6">
                     {/* AI Recommendation */}
                     {application.aiRecommendationStatus !== 'not_started' && (
-                        <Card className="h-fit sticky top-6">
-                            <CardHeader>
-                                <CardTitle className="flex items-center space-x-2">
-                                    <CheckCircle2 className="h-5 w-5" />
-                                    <span>AI Recommendation</span>
-                                </CardTitle>
-                                <CardDescription>
-                                    AI analysis of this application
-                                </CardDescription>
-                            </CardHeader>
-                            <CardContent className="space-y-4">
-                                {application.aiRecommendationStatus === 'processing' ? (
-                                    <div className="flex items-center gap-3 p-4 bg-blue-50 rounded-lg border border-blue-200">
-                                        <Loader2 className="h-5 w-5 text-blue-500 animate-spin" />
-                                        <div>
-                                            <p className="text-sm font-medium text-blue-900">AI Analysis in Progress</p>
-                                            <p className="text-xs text-blue-700">This may take a few moments...</p>
-                                        </div>
-                                    </div>
-                                ) : application.aiRecommendationStatus === 'completed' && application.applicationRecommendations ? (
-                                    <div className="space-y-3">
-                                        <div className={`p-4 rounded-lg border ${application.applicationRecommendations.recommendation === 'move_to_next_stage'
-                                            ? 'bg-green-50 border-green-200'
-                                            : application.applicationRecommendations.recommendation === 'maybe'
-                                                ? 'bg-yellow-50 border-yellow-200'
-                                                : 'bg-red-50 border-red-200'
-                                            }`}>
-                                            <div className="flex items-start gap-3 mb-3">
-                                                {application.applicationRecommendations.recommendation === 'move_to_next_stage' ? (
-                                                    <CheckCircle2 className="h-5 w-5 text-green-600 mt-0.5 flex-shrink-0" />
-                                                ) : application.applicationRecommendations.recommendation === 'maybe' ? (
-                                                    <AlertCircle className="h-5 w-5 text-yellow-600 mt-0.5 flex-shrink-0" />
-                                                ) : (
-                                                    <XCircle className="h-5 w-5 text-red-600 mt-0.5 flex-shrink-0" />
-                                                )}
-                                                <div className="flex-1">
-                                                    <p className={`text-sm font-medium mb-1 ${application.applicationRecommendations.recommendation === 'move_to_next_stage'
-                                                        ? 'text-green-900'
-                                                        : application.applicationRecommendations.recommendation === 'maybe'
-                                                            ? 'text-yellow-900'
-                                                            : 'text-red-900'
-                                                        }`}>
-                                                        {application.applicationRecommendations.recommendation === 'move_to_next_stage'
-                                                            ? 'Recommend: Advance to Next Stage'
-                                                            : application.applicationRecommendations.recommendation === 'maybe'
-                                                                ? 'Recommend: Maybe - Needs Review'
-                                                                : 'Recommend: Decline Application'
-                                                        }
-                                                    </p>
-                                                    <p className={`text-xs leading-relaxed ${application.applicationRecommendations.recommendation === 'move_to_next_stage'
-                                                        ? 'text-green-700'
-                                                        : application.applicationRecommendations.recommendation === 'maybe'
-                                                            ? 'text-yellow-700'
-                                                            : 'text-red-700'
-                                                        }`}>
-                                                        {application.applicationRecommendations.recommendationJustification}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        {/* AI Recommendation Actions */}
-                                        {application.applicationRecommendations && application.applicationRecommendations.userAcceptanceState === 'pending' && (
-                                            <div className="flex items-center gap-2 mt-4">
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    onClick={() => handleAcceptRecommendation(application.applicationRecommendations!.id)}
-                                                    disabled={isAcceptingRecommendation}
-                                                >
-                                                    {isAcceptingRecommendation ? (
-                                                        <>
-                                                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                                                            Processing...
-                                                        </>
-                                                    ) : (
-                                                        <>
-                                                            <CheckCircle2 className="h-4 w-4 mr-2" />
-                                                            Accept Recommendation
-                                                        </>
-                                                    )}
-                                                </Button>
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    onClick={() => handleRejectRecommendation(application.applicationRecommendations!.id)}
-                                                    disabled={isAcceptingRecommendation}
-                                                >
-                                                    {isAcceptingRecommendation ? (
-                                                        <>
-                                                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                                                            Processing...
-                                                        </>
-                                                    ) : (
-                                                        <>
-                                                            <XCircle className="h-4 w-4 mr-2" />
-                                                            Note but Don&apos;t Follow
-                                                        </>
-                                                    )}
-                                                </Button>
-                                            </div>
-                                        )}
-                                    </div>
-                                ) : null}
-                            </CardContent>
-                        </Card>
+                        <AIRecommendationDisplay
+                            application={application}
+                            organizationId={organization.id}
+                            className="border rounded-lg"
+                            onRecommendationUpdate={handleRecommendationUpdate}
+                        />
                     )}
 
                     <Card className="h-fit">
