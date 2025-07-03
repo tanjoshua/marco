@@ -4,7 +4,7 @@ import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { type JobStage } from "@/lib/db/schema/jobs";
 import { type ApplicationWithRelations } from "@/lib/services/job-service";
-import { getJobApplicationsWithRelationsAction, testAiRecommendation } from "@/lib/actions/application-actions";
+import { getJobApplicationsWithRelationsAction, triggerAiRecommendation } from "@/lib/actions/application-actions";
 import { moveApplicationToStage } from "@/lib/actions/stage-actions";
 import { toast } from "sonner";
 
@@ -116,7 +116,7 @@ export default function ApplicantStageView({ jobId, organizationId, stages: init
     try {
       setReviewingWithAI(applicationId);
 
-      const result = await testAiRecommendation(applicationId);
+      const result = await triggerAiRecommendation(applicationId);
 
       if (result.error) {
         toast.error(result.error);

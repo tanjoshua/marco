@@ -286,10 +286,13 @@ export async function updateRecommendationAcceptance(
 }
 
 /**
- * Test action to manually trigger AI recommendation for an existing application
- * This is useful for testing the AI recommendation functionality
+ * Manually trigger AI recommendation for an existing application
+ * This is useful for:
+ * - Applications submitted before AI was enabled
+ * - Retrying failed AI recommendations  
+ * - Manual AI reviews on demand
  */
-export async function testAiRecommendation(applicationId: string) {
+export async function triggerAiRecommendation(applicationId: string) {
   try {
     // Get the application and job data
     const applicationResult = await db
@@ -306,6 +309,20 @@ export async function testAiRecommendation(applicationId: string) {
     }
 
     const application = applicationResult[0]
+
+    // Check if AI recommendation already exists and is completed
+    const existingRecommendation = await db
+      .select()
+      .from(applicationRecommendations)
+      .where(eq(applicationRecommendations.applicationId, applicationId))
+      .limit(1)
+
+    if (existingRecommendation.length > 0) {
+      return {
+        success: false,
+        error: 'AI recommendation already exists for this application'
+      }
+    }
 
     // Get the job data
     const jobResult = await db
@@ -344,7 +361,7 @@ export async function testAiRecommendation(applicationId: string) {
         applicantName: application.applicantName,
         applicantEmail: application.applicantEmail
       }).catch(error => {
-        console.error('Test AI recommendation processing error:', error)
+        console.error('Manual AI recommendation processing error:', error)
       })
     }, 0)
 
@@ -353,7 +370,7 @@ export async function testAiRecommendation(applicationId: string) {
       message: 'AI recommendation processing started'
     }
   } catch (error) {
-    console.error('Error triggering test AI recommendation:', error)
+    console.error('Error triggering manual AI recommendation:', error)
     return {
       success: false,
       error: 'Failed to trigger AI recommendation'
@@ -379,7 +396,19 @@ async function processAiRecommendation(
     applicantEmail: string
   }
 ) {
+  console.log(`Starting AI recommendation processing for application ${applicationId}`);
+  
   try {
+    // Ensure the application status is set to processing
+    await db
+      .update(applications)
+      .set({ 
+        aiRecommendationStatus: 'processing' 
+      })
+      .where(eq(applications.id, applicationId));
+
+    console.log(`Set application ${applicationId} status to processing`);
+
     // Get the resume document
     const applicationDocs = await db.query.documents.findMany({
       where: eq(documents.applicationId, applicationId)
@@ -390,8 +419,11 @@ async function processAiRecommendation(
       throw new Error('No resume found for application');
     }
 
+    console.log(`Found resume document for application ${applicationId}: ${resume.fileName}`);
+
     // Parse the resume
     const parsedResume = await parseResume(resume.filePath);
+    console.log(`Successfully parsed resume for application ${applicationId}`);
 
     // Evaluate the application
     const evaluation = await evaluateApplication({
@@ -402,6 +434,8 @@ async function processAiRecommendation(
       applicantEmail: application.applicantEmail,
       systemPrompt: job.aiRecommendationSystemPrompt
     });
+
+    console.log(`AI evaluation completed for application ${applicationId}: ${evaluation.recommendation}`);
 
     // Save the recommendation
     await db.insert(applicationRecommendations).values({
@@ -416,6 +450,8 @@ async function processAiRecommendation(
       updatedAt: new Date()
     });
 
+    console.log(`Saved AI recommendation for application ${applicationId}`);
+
     // Update application status
     await db
       .update(applications)
@@ -424,17 +460,26 @@ async function processAiRecommendation(
       })
       .where(eq(applications.id, applicationId));
 
-    revalidatePath(`/dashboard/org/${job.organizationId}/jobs/${job.id}/applications/${applicationId}`);
-  } catch (error) {
-    console.error('Error processing AI recommendation:', error);
+    console.log(`AI recommendation processing completed successfully for application ${applicationId}`);
 
-    // Update application status to indicate failure
-    await db
-      .update(applications)
-      .set({ 
-        aiRecommendationStatus: 'not_started' 
-      })
-      .where(eq(applications.id, applicationId));
+    // Note: Removed revalidatePath to avoid Next.js error during async processing
+    // The client-side polling will handle the UI updates
+  } catch (error) {
+    console.error(`Error processing AI recommendation for application ${applicationId}:`, error);
+
+    try {
+      // Update application status to indicate failure
+      await db
+        .update(applications)
+        .set({ 
+          aiRecommendationStatus: 'not_started' 
+        })
+        .where(eq(applications.id, applicationId));
+      
+      console.log(`Reset application ${applicationId} status to not_started due to error`);
+    } catch (updateError) {
+      console.error(`Failed to update application ${applicationId} status after error:`, updateError);
+    }
 
     throw error;
   }
