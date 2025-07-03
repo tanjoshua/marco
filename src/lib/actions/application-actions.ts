@@ -6,7 +6,8 @@ import { applications, documents, applicationRecommendations } from '@/lib/db/sc
 import { eq, and } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { uploadFile, validateFileType, validateFileSize } from '@/lib/services/blob-storage-service'
-import { getJobStages, getJobApplicationsWithRelations } from '@/lib/services/job-service'
+import { getJobStages, getJobApplicationsWithRelations, getApplicationDetail } from '@/lib/services/job-service'
+import { parseResume, evaluateApplication } from '@/lib/services/ai-service'
 
 export async function submitApplication(formData: FormData) {
   try {
@@ -154,7 +155,11 @@ export async function submitApplication(formData: FormData) {
     // Trigger AI recommendation processing if enabled (fire and forget)
     if (job.aiRecommendationAutorun) {
       // Fire and forget: start background processing without blocking the response
-      processAiRecommendation(newApplication.id, job, newApplication).catch(error => {
+      processAiRecommendation(newApplication.id, job, {
+        id: newApplication.id,
+        applicantName: newApplication.applicantName,
+        applicantEmail: newApplication.applicantEmail
+      }).catch(error => {
         console.error('AI recommendation processing error:', error)
       })
     }
@@ -307,7 +312,11 @@ export async function testAiRecommendation(applicationId: string) {
 
     // Trigger AI recommendation processing
     setTimeout(() => {
-      processAiRecommendation(applicationId, job, application).catch(error => {
+      processAiRecommendation(applicationId, job, {
+        id: application.id,
+        applicantName: application.applicantName,
+        applicantEmail: application.applicantEmail
+      }).catch(error => {
         console.error('Test AI recommendation processing error:', error)
       })
     }, 0)
@@ -326,7 +335,7 @@ export async function testAiRecommendation(applicationId: string) {
 }
 
 /**
- * Process AI recommendation for an application (hardcoded for now)
+ * Process AI recommendation for an application
  */
 async function processAiRecommendation(
   applicationId: string, 
@@ -337,78 +346,85 @@ async function processAiRecommendation(
     description: string, 
     aiRecommendationSystemPrompt: string | null 
   },
-  application: { 
-    applicantName: string, 
-    applicantEmail: string 
+  application: {
+    id: string,
+    applicantName: string,
+    applicantEmail: string
   }
 ) {
   try {
-    // For now, create a hardcoded recommendation for testing
-    const hardcodedRecommendations = [
-      {
-        recommendation: 'move_to_next_stage' as const,
-        justification: 'Strong candidate with relevant experience. Profile matches job requirements well.'
-      },
-      {
-        recommendation: 'maybe' as const,
-        justification: 'Candidate shows potential but needs further evaluation. Some skills gaps identified.'
-      },
-      {
-        recommendation: 'no' as const,
-        justification: 'Candidate does not meet minimum requirements for this position.'
-      }
-    ]
-
-    // Randomly select one for testing (you can modify this logic)
-    const randomRecommendation = hardcodedRecommendations[Math.floor(Math.random() * hardcodedRecommendations.length)]
-
-    // Create formatted application text (basic for now)
-    const formattedApplication = `Job Title: ${job.title}
-
-Applicant: ${application.applicantName}
-Email: ${application.applicantEmail}
-
-Job Description:
-${job.description}
-
-System Prompt: ${job.aiRecommendationSystemPrompt || 'No specific prompt provided'}
-`
-
-    // Create recommendation
-    await db.insert(applicationRecommendations).values({
-      applicationId: applicationId,
-      organizationId: job.organizationId,
-      formattedApplication: formattedApplication,
-      recommendation: randomRecommendation.recommendation,
-      recommendationJustification: randomRecommendation.justification,
-      userAcceptanceState: 'pending',
-      createdAt: new Date(),
-      updatedAt: new Date(),
+    // Get the resume document
+    const applicationDocs = await db.query.documents.findMany({
+      where: eq(documents.applicationId, applicationId)
     });
 
-    // Update application status to completed
+    const resume = applicationDocs.find(doc => doc.documentType === 'resume');
+    if (!resume) {
+      throw new Error('No resume found for application');
+    }
+
+    // Parse the resume
+    const parsedResume = await parseResume(resume.filePath);
+
+    // Evaluate the application
+    const evaluation = await evaluateApplication({
+      parsedResume,
+      jobTitle: job.title,
+      jobDescription: job.description,
+      applicantName: application.applicantName,
+      applicantEmail: application.applicantEmail,
+      systemPrompt: job.aiRecommendationSystemPrompt
+    });
+
+    // Save the recommendation
+    await db.insert(applicationRecommendations).values({
+      id: crypto.randomUUID(),
+      applicationId: applicationId,
+      organizationId: job.organizationId,
+      formattedApplication: parsedResume,
+      recommendation: evaluation.recommendation,
+      recommendationJustification: evaluation.justification,
+      userAcceptanceState: 'pending',
+      createdAt: new Date(),
+      updatedAt: new Date()
+    });
+
+    // Update application status
     await db
       .update(applications)
       .set({ 
         aiRecommendationStatus: 'completed' 
       })
-      .where(eq(applications.id, applicationId))
+      .where(eq(applications.id, applicationId));
 
-    console.log(`AI recommendation completed for application ${applicationId}: ${randomRecommendation.recommendation}`)
-
+    revalidatePath(`/dashboard/org/${job.organizationId}/jobs/${job.id}/applications/${applicationId}`);
   } catch (error) {
-    console.error('Error processing AI recommendation:', error)
-    
+    console.error('Error processing AI recommendation:', error);
+
     // Update application status to indicate failure
-    try {
-      await db
-        .update(applications)
-        .set({ 
-          aiRecommendationStatus: 'not_started' 
-        })
-        .where(eq(applications.id, applicationId))
-    } catch (updateError) {
-      console.error('Error updating application status after AI recommendation failure:', updateError)
+    await db
+      .update(applications)
+      .set({ 
+        aiRecommendationStatus: 'not_started' 
+      })
+      .where(eq(applications.id, applicationId));
+
+    throw error;
+  }
+}
+
+export async function getApplicationDetailAction(applicationId: string) {
+  try {
+    const application = await getApplicationDetail(applicationId)
+    return { 
+      success: true, 
+      application 
+    }
+  } catch (error) {
+    console.error('Error getting application detail:', error)
+    return { 
+      success: false, 
+      error: 'Failed to retrieve application details' 
     }
   }
 }

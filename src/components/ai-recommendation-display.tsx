@@ -4,7 +4,7 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { updateRecommendationAcceptance } from "@/lib/actions/stage-actions";
-import { ApplicationWithRelations } from "@/lib/services/job-service";
+import { ApplicationWithRelations, ApplicationDetailWithRelations } from "@/lib/services/job-service";
 
 // UI Components
 import { Button } from "@/components/ui/button";
@@ -92,31 +92,39 @@ const getRecommendationJustificationClass = (recommendation?: string) => {
     return cn(baseClass, colorClass);
 };
 
-const getAIRecommendationDisplay = (app: ApplicationWithRelations) => {
+type ApplicationType = ApplicationWithRelations | ApplicationDetailWithRelations;
+
+const getAIRecommendationDisplay = (app: ApplicationType) => {
     if (app.aiRecommendationStatus === 'not_started') {
         return { icon: Clock, color: "text-muted-foreground", label: "Pending AI Review" };
     }
     if (app.aiRecommendationStatus === 'processing') {
         return { icon: Loader2, color: "text-blue-500", label: "AI Analyzing...", animate: true };
     }
-    if (app.aiRecommendationStatus === 'completed' && app.applicationRecommendations) {
-        const rec = app.applicationRecommendations;
+    if (app.aiRecommendationStatus === 'completed') {
+        // Check if we have recommendation data
+        if (app.applicationRecommendations) {
+            const rec = app.applicationRecommendations;
 
-        if (rec.recommendation === 'move_to_next_stage') {
-            return { icon: CheckCircle2, color: "text-green-500", label: "AI Recommends: Advance" };
-        }
-        if (rec.recommendation === 'maybe') {
-            return { icon: AlertCircle, color: "text-yellow-500", label: "AI Recommends: Maybe" };
-        }
-        if (rec.recommendation === 'no') {
-            return { icon: AlertCircle, color: "text-red-500", label: "AI Recommends: Decline" };
+            if (rec.recommendation === 'move_to_next_stage') {
+                return { icon: CheckCircle2, color: "text-green-500", label: "AI Recommends: Advance" };
+            }
+            if (rec.recommendation === 'maybe') {
+                return { icon: AlertCircle, color: "text-yellow-500", label: "AI Recommends: Maybe" };
+            }
+            if (rec.recommendation === 'no') {
+                return { icon: AlertCircle, color: "text-red-500", label: "AI Recommends: Decline" };
+            }
+        } else {
+            // Status is completed but no recommendation data found - show error state
+            return { icon: AlertCircle, color: "text-red-500", label: "AI Recommendation Error" };
         }
     }
     return null;
 };
 
 interface AIRecommendationDisplayProps {
-    application: ApplicationWithRelations;
+    application: ApplicationType;
     organizationId: string;
     showActions?: boolean;
     className?: string;

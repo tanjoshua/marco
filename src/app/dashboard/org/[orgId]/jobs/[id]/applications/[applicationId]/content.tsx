@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { ApplicationDetailWithRelations, JobWithRelations } from "@/lib/services/job-service";
 import { Document } from "@/lib/db/schema/applications";
@@ -29,6 +29,9 @@ import { ArrowLeft, FileText, Mail, Calendar, CheckCircle2, XCircle, User } from
 import { InlineDocumentViewer } from "@/components/inline-document-viewer";
 import AIRecommendationDisplay from "@/components/ai-recommendation-display";
 
+// Actions
+import { getApplicationDetailAction } from "@/lib/actions/application-actions";
+
 interface ApplicationDetailClientProps {
     application: ApplicationDetailWithRelations;
     job: JobWithRelations;
@@ -44,6 +47,30 @@ export default function ApplicationDetailClient({
 }: ApplicationDetailClientProps) {
     const [application, setApplication] = useState(initialApplication);
     const [updating, setUpdating] = useState(false);
+
+    // Poll for AI recommendation updates when processing
+    useEffect(() => {
+        if (application.aiRecommendationStatus === 'processing') {
+            const pollInterval = setInterval(async () => {
+                try {
+                    const result = await getApplicationDetailAction(application.id);
+                    if (result.success && result.application) {
+                        setApplication(result.application);
+
+                        // Stop polling if processing is complete
+                        if (result.application.aiRecommendationStatus === 'completed') {
+                            clearInterval(pollInterval);
+                        }
+                    }
+                } catch (error) {
+                    console.error('Error polling for AI recommendation updates:', error);
+                }
+            }, 2000); // Poll every 2 seconds
+
+            // Cleanup interval on unmount or when processing completes
+            return () => clearInterval(pollInterval);
+        }
+    }, [application.aiRecommendationStatus, application.id]);
 
     const handleRecommendationUpdate = (userAcceptanceState: 'accepted' | 'rejected') => {
         setApplication(prev => ({
