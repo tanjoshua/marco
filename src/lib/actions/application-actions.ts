@@ -1,13 +1,29 @@
 'use server'
 
 import { db } from '@/lib/db'
-import { jobs } from '@/lib/db/schema/jobs'
+import { jobs, jobStages } from '@/lib/db/schema/jobs'
 import { applications, documents, applicationRecommendations } from '@/lib/db/schema/applications'
-import { eq, and } from 'drizzle-orm'
+import { eq, and, asc } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { uploadFile, validateFileType, validateFileSize } from '@/lib/services/blob-storage-service'
 import { getJobStages, getJobApplicationsWithRelations, getApplicationDetail } from '@/lib/services/job-service'
 import { parseResume, evaluateApplication } from '@/lib/services/ai-service'
+
+export async function getApplicationDetailAction(applicationId: string) {
+  try {
+    const application = await getApplicationDetail(applicationId)
+    return { 
+      success: true, 
+      application 
+    }
+  } catch (error) {
+    console.error('Error getting application detail:', error)
+    return { 
+      success: false, 
+      error: 'Failed to retrieve application details' 
+    }
+  }
+}
 
 export async function submitApplication(formData: FormData) {
   try {
@@ -85,6 +101,16 @@ export async function submitApplication(formData: FormData) {
       }
     }
 
+    // Get the first stage (lowest stageOrder) for this job
+    const firstStageResult = await db
+      .select()
+      .from(jobStages)
+      .where(eq(jobStages.jobId, job_id))
+      .orderBy(asc(jobStages.stageOrder))
+      .limit(1)
+
+    const firstStageId = firstStageResult.length > 0 ? firstStageResult[0].id : null
+
     // Try to upload document first (if provided)
     let uploadResult: { url: string; pathname: string } | null = null
     if (resumeFile && resumeFile.size > 0) {
@@ -124,6 +150,7 @@ export async function submitApplication(formData: FormData) {
         applicantEmail: applicant_email,
         status: 'submitted',
         aiRecommendationStatus: job.aiRecommendationAutorun ? 'processing' : 'not_started',
+        currentStageId: firstStageId, // Assign to first stage
       })
       .returning()
 
@@ -410,21 +437,5 @@ async function processAiRecommendation(
       .where(eq(applications.id, applicationId));
 
     throw error;
-  }
-}
-
-export async function getApplicationDetailAction(applicationId: string) {
-  try {
-    const application = await getApplicationDetail(applicationId)
-    return { 
-      success: true, 
-      application 
-    }
-  } catch (error) {
-    console.error('Error getting application detail:', error)
-    return { 
-      success: false, 
-      error: 'Failed to retrieve application details' 
-    }
   }
 }
