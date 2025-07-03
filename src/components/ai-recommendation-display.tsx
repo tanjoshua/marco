@@ -193,7 +193,9 @@ export default function AIRecommendationDisplay({
             getRecommendationBgClass(application.applicationRecommendations?.recommendation),
             getRecommendationBorderClass(application.applicationRecommendations?.recommendation),
             className
-        )}>
+        )}
+            onClick={(e) => e.stopPropagation()}
+        >
             <div className="flex items-start gap-3">
                 <IconComponent
                     className={getRecommendationIconClass(
