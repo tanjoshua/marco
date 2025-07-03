@@ -2,26 +2,6 @@ import { openai } from '@ai-sdk/openai';
 import { generateObject, generateText } from 'ai';
 import { z } from 'zod';
 
-const resumeSchema = z.object({
-  experience: z.array(z.object({
-    title: z.string(),
-    company: z.string(),
-    duration: z.string(),
-    description: z.array(z.string())
-  })),
-  education: z.array(z.object({
-    degree: z.string(),
-    institution: z.string(),
-    year: z.string()
-  })),
-  skills: z.array(z.string()),
-  certifications: z.array(z.object({
-    name: z.string(),
-    issuer: z.string(),
-    year: z.string().optional()
-  })).optional()
-});
-
 const evaluationSchema = z.object({
   recommendation: z.enum(['move_to_next_stage', 'maybe', 'no']),
   justification: z.string(),

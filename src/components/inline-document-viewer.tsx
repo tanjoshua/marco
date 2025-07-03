@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { FileText, Download, Loader2, AlertCircle, Eye, EyeOff, Maximize2, X } from 'lucide-react';
 import { Document } from '@/lib/db/schema/applications';
@@ -20,7 +20,7 @@ export function InlineDocumentViewer({ document, className = "", autoLoad = true
     const [isExpanded, setIsExpanded] = useState(true);
     const [isFullScreen, setIsFullScreen] = useState(false);
 
-    const loadDocument = async () => {
+    const loadDocument = useCallback(async () => {
         if (previewUrl) return; // Already loaded
 
         setIsLoading(true);
@@ -47,7 +47,7 @@ export function InlineDocumentViewer({ document, className = "", autoLoad = true
         } finally {
             setIsLoading(false);
         }
-    };
+    }, [document.id, previewUrl]);
 
     const handleToggleExpanded = (e?: React.MouseEvent) => {
         e?.stopPropagation();
@@ -70,14 +70,16 @@ export function InlineDocumentViewer({ document, className = "", autoLoad = true
     };
 
     useEffect(() => {
-        loadDocument();
+        if (autoLoad) {
+            loadDocument();
+        }
 
         return () => {
             if (previewUrl) {
                 URL.revokeObjectURL(previewUrl);
             }
         };
-    }, [autoLoad]);
+    }, [autoLoad, loadDocument, previewUrl]);
 
     // Handle escape key to close full screen
     useEffect(() => {
