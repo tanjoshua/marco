@@ -126,7 +126,23 @@ export default function ApplicantStageView({ jobId, organizationId, stages: init
       // Update local state to show processing
       setApplications(prev => prev.map(app =>
         app.id === applicationId
-          ? { ...app, aiRecommendationStatus: 'processing' }
+          ? {
+            ...app,
+            aiRecommendationStatus: 'processing',
+            applicationRecommendations: {
+              id: crypto.randomUUID(), // temporary ID
+              applicationId: app.id,
+              organizationId: app.organizationId,
+              processingStatus: 'processing' as const,
+              formattedApplication: null,
+              recommendation: null,
+              recommendationJustification: null,
+              errorMessage: null,
+              userAcceptanceState: 'pending' as const,
+              createdAt: new Date(),
+              updatedAt: new Date(),
+            }
+          }
           : app
       ));
 

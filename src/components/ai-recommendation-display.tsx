@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Loader2, CheckCircle2, AlertCircle, Clock } from "lucide-react";
 
 // Helper functions for AI recommendation colors
-const getRecommendationBgClass = (recommendation?: string) => {
+const getRecommendationBgClass = (recommendation?: string | null) => {
     switch (recommendation) {
         case 'move_to_next_stage':
             return 'bg-green-50 dark:bg-green-950';
@@ -25,7 +25,7 @@ const getRecommendationBgClass = (recommendation?: string) => {
     }
 };
 
-const getRecommendationBorderClass = (recommendation?: string) => {
+const getRecommendationBorderClass = (recommendation?: string | null) => {
     switch (recommendation) {
         case 'move_to_next_stage':
             return 'border-green-200 dark:border-green-800';
@@ -38,7 +38,7 @@ const getRecommendationBorderClass = (recommendation?: string) => {
     }
 };
 
-const getRecommendationIconClass = (recommendation?: string, fallbackColor?: string, animate?: boolean) => {
+const getRecommendationIconClass = (recommendation?: string | null, fallbackColor?: string, animate?: boolean) => {
     const baseClass = 'h-4 w-4 mt-0.5 flex-shrink-0';
     const colorClass = (() => {
         switch (recommendation) {
@@ -56,7 +56,7 @@ const getRecommendationIconClass = (recommendation?: string, fallbackColor?: str
     return cn(baseClass, colorClass, animate && 'animate-spin');
 };
 
-const getRecommendationTextClass = (recommendation?: string) => {
+const getRecommendationTextClass = (recommendation?: string | null) => {
     const baseClass = 'text-sm font-medium';
     const colorClass = (() => {
         switch (recommendation) {
@@ -74,7 +74,7 @@ const getRecommendationTextClass = (recommendation?: string) => {
     return cn(baseClass, colorClass);
 };
 
-const getRecommendationJustificationClass = (recommendation?: string) => {
+const getRecommendationJustificationClass = (recommendation?: string | null) => {
     const baseClass = 'text-xs leading-relaxed mt-1';
     const colorClass = (() => {
         switch (recommendation) {
@@ -240,11 +240,7 @@ export default function AIRecommendationDisplay({
                                             }
                                         }}
                                     >
-                                        {isAcceptingRecommendation ? (
-                                            <Loader2 className="h-3 w-3 animate-spin" />
-                                        ) : (
-                                            'Reject'
-                                        )}
+                                        Note
                                     </Button>
                                     <Button
                                         size="sm"

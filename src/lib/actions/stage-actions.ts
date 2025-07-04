@@ -2,7 +2,7 @@
 
 import { db } from '@/lib/db'
 import { jobs, jobStages } from '@/lib/db/schema/jobs'
-import { applications, applicationRecommendations, } from '@/lib/db/schema/applications'
+import { applications, applicationRecommendations, userAcceptanceStateEnum } from '@/lib/db/schema/applications'
 import { eq, asc } from 'drizzle-orm'
 import { withAuth } from "@workos-inc/authkit-nextjs"
 
@@ -80,7 +80,7 @@ export async function updateRecommendationAcceptance(
     await db
       .update(applicationRecommendations)
       .set({
-        userAcceptanceState: isAccepted ? 'accepted' : 'rejected',
+        userAcceptanceState: isAccepted ? userAcceptanceStateEnum.enumValues[1] : userAcceptanceStateEnum.enumValues[2], // 'accepted' : 'rejected'
         updatedAt: new Date(),
       })
       .where(eq(applicationRecommendations.id, recommendationId));

@@ -18,12 +18,16 @@ export interface JobWithRelations extends Job {
 export interface ApplicationWithRelations extends Application {
   currentStage?: JobStage | null
   applicationRecommendations?: ApplicationRecommendation | null
+  // Helper property to determine AI recommendation status
+  aiRecommendationStatus: 'not_started' | 'processing' | 'completed' | 'failed'
 }
 
 export interface ApplicationDetailWithRelations extends Application {
   job: JobWithRelations
   documents: Document[]
   applicationRecommendations?: ApplicationRecommendation | null
+  // Helper property to determine AI recommendation status
+  aiRecommendationStatus: 'not_started' | 'processing' | 'completed' | 'failed'
 }
 
 export async function createJob(jobData: Omit<NewJob, 'id' | 'createdAt'>): Promise<Job | null> {
@@ -228,7 +232,6 @@ export async function getJobApplicationsWithRelations(jobId: string): Promise<Ap
         applicantName: applications.applicantName,
         applicantEmail: applications.applicantEmail,
         status: applications.status,
-        aiRecommendationStatus: applications.aiRecommendationStatus,
         currentStageId: applications.currentStageId,
         createdAt: applications.createdAt,
         // Current stage fields
@@ -248,9 +251,11 @@ export async function getJobApplicationsWithRelations(jobId: string): Promise<Ap
           id: applicationRecommendations.id,
           applicationId: applicationRecommendations.applicationId,
           organizationId: applicationRecommendations.organizationId,
+          processingStatus: applicationRecommendations.processingStatus,
           formattedApplication: applicationRecommendations.formattedApplication,
           recommendation: applicationRecommendations.recommendation,
           recommendationJustification: applicationRecommendations.recommendationJustification,
+          errorMessage: applicationRecommendations.errorMessage,
           userAcceptanceState: applicationRecommendations.userAcceptanceState,
           createdAt: applicationRecommendations.createdAt,
           updatedAt: applicationRecommendations.updatedAt,
@@ -270,11 +275,14 @@ export async function getJobApplicationsWithRelations(jobId: string): Promise<Ap
       applicantName: row.applicantName,
       applicantEmail: row.applicantEmail,
       status: row.status,
-      aiRecommendationStatus: row.aiRecommendationStatus,
       currentStageId: row.currentStageId,
       createdAt: row.createdAt,
       currentStage: row.currentStage?.id ? row.currentStage : null,
       applicationRecommendations: row.applicationRecommendations?.id ? row.applicationRecommendations : null,
+      // Calculate AI recommendation status based on applicationRecommendations
+      aiRecommendationStatus: row.applicationRecommendations?.id 
+        ? row.applicationRecommendations.processingStatus 
+        : 'not_started' as const
     }))
   } catch (error) {
     console.error('Error fetching job applications with relations:', error)
@@ -317,11 +325,17 @@ export async function getApplicationDetail(applicationId: string): Promise<Appli
       .where(eq(applicationRecommendations.applicationId, applicationId))
       .limit(1)
 
+    const recommendation = recommendationResult[0] || null
+    
     return {
       ...application,
       job,
       documents: documentsResult,
-      applicationRecommendations: recommendationResult[0] || null
+      applicationRecommendations: recommendation,
+      // Calculate AI recommendation status based on applicationRecommendations
+      aiRecommendationStatus: recommendation 
+        ? recommendation.processingStatus 
+        : 'not_started' as const
     }
   } catch (error) {
     console.error('Error fetching application detail:', error)

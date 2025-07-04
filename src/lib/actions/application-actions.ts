@@ -2,7 +2,13 @@
 
 import { db } from '@/lib/db'
 import { jobs, jobStages } from '@/lib/db/schema/jobs'
-import { applications, documents, applicationRecommendations } from '@/lib/db/schema/applications'
+import { 
+  applications, 
+  documents, 
+  applicationRecommendations,
+  aiProcessingStatusEnum,
+  userAcceptanceStateEnum
+} from '@/lib/db/schema/applications'
 import { eq, and, asc } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { uploadFile, validateFileType, validateFileSize } from '@/lib/services/blob-storage-service'
@@ -149,7 +155,6 @@ export async function submitApplication(formData: FormData) {
         applicantName: applicant_name,
         applicantEmail: applicant_email,
         status: 'submitted',
-        aiRecommendationStatus: job.aiRecommendationAutorun ? 'processing' : 'not_started',
         currentStageId: firstStageId, // Assign to first stage
       })
       .returning()
@@ -179,14 +184,25 @@ export async function submitApplication(formData: FormData) {
       }
     }
 
-    // Trigger AI recommendation processing if enabled (fire and forget)
+    // Trigger AI recommendation processing if enabled
     if (job.aiRecommendationAutorun) {
+      // Create a recommendation record in 'processing' state
+      const [recommendation] = await db
+        .insert(applicationRecommendations)
+        .values({
+          applicationId: newApplication.id,
+          organizationId: job.organizationId,
+          processingStatus: aiProcessingStatusEnum.enumValues[0], // 'processing'
+          userAcceptanceState: userAcceptanceStateEnum.enumValues[0], // 'pending'
+        })
+        .returning()
+
       // Fire and forget: start background processing without blocking the response
       processAiRecommendation(newApplication.id, job, {
         id: newApplication.id,
         applicantName: newApplication.applicantName,
         applicantEmail: newApplication.applicantEmail
-      }).catch(error => {
+      }, recommendation.id).catch(error => {
         console.error('AI recommendation processing error:', error)
       })
     }
@@ -270,7 +286,7 @@ export async function updateRecommendationAcceptance(
     await db
       .update(applicationRecommendations)
       .set({
-        userAcceptanceState: accepted ? 'accepted' : 'rejected',
+        userAcceptanceState: accepted ? userAcceptanceStateEnum.enumValues[1] : userAcceptanceStateEnum.enumValues[2], // 'accepted' : 'rejected'
         updatedAt: new Date(),
       })
       .where(eq(applicationRecommendations.id, recommendationId));
@@ -346,13 +362,16 @@ export async function triggerAiRecommendation(applicationId: string) {
 
     const job = jobResult[0]
 
-    // Update application status to processing
-    await db
-      .update(applications)
-      .set({ 
-        aiRecommendationStatus: 'processing' 
+    // Create a recommendation record in 'processing' state
+    const [recommendation] = await db
+      .insert(applicationRecommendations)
+      .values({
+        applicationId: applicationId,
+        organizationId: job.organizationId,
+        processingStatus: aiProcessingStatusEnum.enumValues[0], // 'processing'
+        userAcceptanceState: userAcceptanceStateEnum.enumValues[0], // 'pending'
       })
-      .where(eq(applications.id, applicationId))
+      .returning()
 
     // Trigger AI recommendation processing
     setTimeout(() => {
@@ -360,7 +379,7 @@ export async function triggerAiRecommendation(applicationId: string) {
         id: application.id,
         applicantName: application.applicantName,
         applicantEmail: application.applicantEmail
-      }).catch(error => {
+      }, recommendation.id).catch(error => {
         console.error('Manual AI recommendation processing error:', error)
       })
     }, 0)
@@ -394,20 +413,12 @@ async function processAiRecommendation(
     id: string,
     applicantName: string,
     applicantEmail: string
-  }
+  },
+  recommendationId: string
 ) {
   console.log(`Starting AI recommendation processing for application ${applicationId}`);
   
   try {
-    // Ensure the application status is set to processing
-    await db
-      .update(applications)
-      .set({ 
-        aiRecommendationStatus: 'processing' 
-      })
-      .where(eq(applications.id, applicationId));
-
-    console.log(`Set application ${applicationId} status to processing`);
 
     // Get the resume document
     const applicationDocs = await db.query.documents.findMany({
@@ -437,28 +448,17 @@ async function processAiRecommendation(
 
     console.log(`AI evaluation completed for application ${applicationId}: ${evaluation.recommendation}`);
 
-    // Save the recommendation
-    await db.insert(applicationRecommendations).values({
-      id: crypto.randomUUID(),
-      applicationId: applicationId,
-      organizationId: job.organizationId,
-      formattedApplication: parsedResume,
-      recommendation: evaluation.recommendation,
-      recommendationJustification: evaluation.justification,
-      userAcceptanceState: 'pending',
-      createdAt: new Date(),
-      updatedAt: new Date()
-    });
-
-    console.log(`Saved AI recommendation for application ${applicationId}`);
-
-    // Update application status
+    // Update the recommendation record with results
     await db
-      .update(applications)
-      .set({ 
-        aiRecommendationStatus: 'completed' 
+      .update(applicationRecommendations)
+      .set({
+        processingStatus: aiProcessingStatusEnum.enumValues[1], // 'completed'
+        formattedApplication: parsedResume,
+        recommendation: evaluation.recommendation,
+        recommendationJustification: evaluation.justification,
+        updatedAt: new Date(),
       })
-      .where(eq(applications.id, applicationId));
+      .where(eq(applicationRecommendations.id, recommendationId));
 
     console.log(`AI recommendation processing completed successfully for application ${applicationId}`);
 
@@ -468,17 +468,19 @@ async function processAiRecommendation(
     console.error(`Error processing AI recommendation for application ${applicationId}:`, error);
 
     try {
-      // Update application status to indicate failure
+      // Update recommendation status to indicate failure
       await db
-        .update(applications)
+        .update(applicationRecommendations)
         .set({ 
-          aiRecommendationStatus: 'not_started' 
+          processingStatus: aiProcessingStatusEnum.enumValues[2], // 'failed'
+          errorMessage: error instanceof Error ? error.message : 'Unknown error occurred',
+          updatedAt: new Date(),
         })
-        .where(eq(applications.id, applicationId));
+        .where(eq(applicationRecommendations.id, recommendationId));
       
-      console.log(`Reset application ${applicationId} status to not_started due to error`);
+      console.log(`Updated recommendation ${recommendationId} status to failed due to error`);
     } catch (updateError) {
-      console.error(`Failed to update application ${applicationId} status after error:`, updateError);
+      console.error(`Failed to update recommendation ${recommendationId} status after error:`, updateError);
     }
 
     throw error;

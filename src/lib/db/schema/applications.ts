@@ -3,9 +3,9 @@ import { jobs, jobStages } from './jobs'
 
 // Application-related enums
 export const applicationStatusEnum = pgEnum('application_status', ['submitted', 'under_review', 'interview', 'accepted', 'rejected'])
-export const aiRecommendationStatusEnum = pgEnum('ai_recommendation_status', ['not_started', 'processing', 'completed'])
 export const recommendationTypeEnum = pgEnum('recommendation_type', ['move_to_next_stage', 'maybe', 'no'])
 export const userAcceptanceStateEnum = pgEnum('user_acceptance_state', ['pending', 'accepted', 'rejected'])
+export const aiProcessingStatusEnum = pgEnum('ai_processing_status', ['processing', 'completed', 'failed'])
 
 // Applications table
 export const applications = pgTable('applications', {
@@ -15,7 +15,6 @@ export const applications = pgTable('applications', {
   applicantName: text('applicant_name').notNull(),
   applicantEmail: text('applicant_email').notNull(),
   status: applicationStatusEnum('status').default('submitted').notNull(),
-  aiRecommendationStatus: aiRecommendationStatusEnum('ai_recommendation_status').default('not_started').notNull(),
   currentStageId: uuid('current_stage_id').references(() => jobStages.id),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 })
@@ -25,9 +24,11 @@ export const applicationRecommendations = pgTable('application_recommendations',
   id: uuid('id').primaryKey().defaultRandom(),
   applicationId: uuid('application_id').notNull().references(() => applications.id),
   organizationId: text('organization_id').notNull(), // WorkOS organization ID
-  formattedApplication: text('formatted_application').notNull(),
-  recommendation: recommendationTypeEnum('recommendation').notNull(),
-  recommendationJustification: text('recommendation_justification').notNull(),
+  processingStatus: aiProcessingStatusEnum('processing_status').default('processing').notNull(),
+  formattedApplication: text('formatted_application'),
+  recommendation: recommendationTypeEnum('recommendation'),
+  recommendationJustification: text('recommendation_justification'),
+  errorMessage: text('error_message'), // For storing error details when processing fails
   userAcceptanceState: userAcceptanceStateEnum('user_acceptance_state').default('pending').notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
