@@ -95,12 +95,15 @@ const getRecommendationJustificationClass = (recommendation?: string | null) => 
 type ApplicationType = ApplicationWithRelations | ApplicationDetailWithRelations;
 
 const getAIRecommendationDisplay = (app: ApplicationType) => {
+    // If not started, don't show anything at all
     if (app.aiRecommendationStatus === 'not_started') {
-        return { icon: Clock, color: "text-muted-foreground", label: "Pending AI Review" };
+        return null;
     }
+
     if (app.aiRecommendationStatus === 'processing') {
         return { icon: Loader2, color: "text-blue-500", label: "AI Analyzing...", animate: true };
     }
+
     if (app.aiRecommendationStatus === 'completed') {
         // Check if we have recommendation data
         if (app.applicationRecommendations) {
@@ -120,6 +123,11 @@ const getAIRecommendationDisplay = (app: ApplicationType) => {
             return { icon: AlertCircle, color: "text-red-500", label: "AI Recommendation Error" };
         }
     }
+
+    if (app.aiRecommendationStatus === 'failed') {
+        return { icon: AlertCircle, color: "text-red-500", label: "AI Processing Failed" };
+    }
+
     return null;
 };
 
@@ -141,7 +149,8 @@ export default function AIRecommendationDisplay({
     const [isAcceptingRecommendation, setIsAcceptingRecommendation] = useState(false);
     const aiRecommendation = getAIRecommendationDisplay(application);
 
-    if (!aiRecommendation || application.aiRecommendationStatus === 'not_started' || !aiRecommendation.icon) {
+    // If no recommendation display data, don't render anything
+    if (!aiRecommendation || !aiRecommendation.icon) {
         return null;
     }
 

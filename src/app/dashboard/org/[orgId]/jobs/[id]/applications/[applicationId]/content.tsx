@@ -57,8 +57,9 @@ export default function ApplicationDetailClient({
                     if (result.success && result.application) {
                         setApplication(result.application);
 
-                        // Stop polling if processing is complete
-                        if (result.application.aiRecommendationStatus === 'completed') {
+                        // Stop polling if processing is complete (success or failure)
+                        if (result.application.aiRecommendationStatus === 'completed' ||
+                            result.application.aiRecommendationStatus === 'failed') {
                             clearInterval(pollInterval);
                         }
                     }
@@ -234,14 +235,12 @@ export default function ApplicationDetailClient({
                 {/* Right Column - AI Recommendation & Actions */}
                 <div className="lg:col-span-1 space-y-6">
                     {/* AI Recommendation */}
-                    {application.aiRecommendationStatus !== 'not_started' && (
-                        <AIRecommendationDisplay
-                            application={application}
-                            organizationId={organization.id}
-                            className="border rounded-lg"
-                            onRecommendationUpdate={handleRecommendationUpdate}
-                        />
-                    )}
+                    <AIRecommendationDisplay
+                        application={application}
+                        organizationId={organization.id}
+                        className="border rounded-lg"
+                        onRecommendationUpdate={handleRecommendationUpdate}
+                    />
 
                     <Card className="h-fit">
                         <CardHeader>

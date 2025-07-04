@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { type JobStage } from "@/lib/db/schema/jobs";
 import { type ApplicationWithRelations } from "@/lib/services/job-service";
@@ -48,11 +48,42 @@ interface ApplicantStageViewProps {
 
 export default function ApplicantStageView({ jobId, organizationId, stages: initialStages, applications: initialApplications }: ApplicantStageViewProps) {
   const router = useRouter();
-  const [stages] = useState<JobStage[]>(initialStages);
+  const [stages, setStages] = useState<JobStage[]>(initialStages);
   const [applications, setApplications] = useState<ApplicationWithRelations[]>(initialApplications);
-  const [selectedStageId, setSelectedStageId] = useState<string>(stages.length > 0 ? stages[0].id : "all");
+  const [selectedStageId, setSelectedStageId] = useState<string>("all");
   const [movingApplication, setMovingApplication] = useState<string | null>(null);
   const [reviewingWithAI, setReviewingWithAI] = useState<string | null>(null);
+
+  // Poll for AI recommendation updates when any application is processing
+  useEffect(() => {
+    const processingApps = applications.filter(app => app.aiRecommendationStatus === 'processing');
+
+    if (processingApps.length > 0) {
+      const pollInterval = setInterval(async () => {
+        try {
+          const applicationsResult = await getJobApplicationsWithRelationsAction(jobId);
+          if (applicationsResult.success && applicationsResult.applications) {
+            setApplications(applicationsResult.applications);
+
+            // Check if any processing applications are now completed
+            const stillProcessing = applicationsResult.applications.filter(
+              app => app.aiRecommendationStatus === 'processing'
+            );
+
+            // If no more processing applications, stop polling
+            if (stillProcessing.length === 0) {
+              clearInterval(pollInterval);
+            }
+          }
+        } catch (error) {
+          console.error('Error polling for AI recommendation updates:', error);
+        }
+      }, 2000); // Poll every 2 seconds
+
+      // Cleanup interval on unmount or when no more processing
+      return () => clearInterval(pollInterval);
+    }
+  }, [applications, jobId]);
 
   // Filter applications by selected stage
   const filteredApplications = useMemo(() => {
@@ -148,17 +179,7 @@ export default function ApplicantStageView({ jobId, organizationId, stages: init
 
       toast.success("AI review started. This may take a few moments...");
 
-      // Refresh data after a delay to pick up the completed recommendation
-      setTimeout(async () => {
-        try {
-          const applicationsResult = await getJobApplicationsWithRelationsAction(jobId);
-          if (applicationsResult.success && applicationsResult.applications) {
-            setApplications(applicationsResult.applications);
-          }
-        } catch (error) {
-          console.error("Error refreshing applications:", error);
-        }
-      }, 3000); // Wait 3 seconds then refresh
+      // Note: Removed timeout refresh - continuous polling will handle updates automatically
 
     } catch (error) {
       console.error("Error triggering AI review:", error);
@@ -347,13 +368,11 @@ export default function ApplicantStageView({ jobId, organizationId, stages: init
                   onClick={() => router.push(`/dashboard/org/${organizationId}/jobs/${jobId}/applications/${app.id}`)}
                 >
                   {/* AI Recommendation - Fills top of card */}
-                  {app.aiRecommendationStatus !== 'not_started' && (
-                    <AIRecommendationDisplay
-                      application={app}
-                      organizationId={organizationId}
-                      className="border-b"
-                    />
-                  )}
+                  <AIRecommendationDisplay
+                    application={app}
+                    organizationId={organizationId}
+                    className="border-b"
+                  />
 
                   <CardContent className="p-4">
                     {/* Main applicant info and actions container */}
