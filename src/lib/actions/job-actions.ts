@@ -64,7 +64,7 @@ export async function createJob(jobData: Omit<NewJob, 'id' | 'createdAt'>) {
 
 export async function createJobWithCustomStages(
   jobData: Omit<NewJob, 'id' | 'createdAt'>,
-  customStages: Array<{ name: string; description?: string; order: number }>
+  customStages: Array<{ name: string; description?: string; order: number; aiRecommendationAutorun?: boolean; aiRecommendationSystemPrompt?: string }>
 ) {
   try {
     // Validate required fields
@@ -102,7 +102,9 @@ export async function createJobWithCustomStages(
       name: stage.name,
       description: stage.description || '',
       stageOrder: stage.order,
-      isDefault: false
+      isDefault: false,
+      aiRecommendationAutorun: stage.aiRecommendationAutorun || false,
+      aiRecommendationSystemPrompt: stage.aiRecommendationSystemPrompt || null
     }))
 
     await db.insert(jobStages).values(stageInserts)

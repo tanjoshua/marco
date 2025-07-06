@@ -63,8 +63,6 @@ export async function submitApplication(formData: FormData) {
         id: jobs.id,
         status: jobs.status,
         organizationId: jobs.organizationId,
-        aiRecommendationAutorun: jobs.aiRecommendationAutorun,
-        aiRecommendationSystemPrompt: jobs.aiRecommendationSystemPrompt,
         title: jobs.title,
         description: jobs.description,
       })
@@ -115,7 +113,8 @@ export async function submitApplication(formData: FormData) {
       .orderBy(asc(jobStages.stageOrder))
       .limit(1)
 
-    const firstStageId = firstStageResult.length > 0 ? firstStageResult[0].id : null
+    const firstStage = firstStageResult.length > 0 ? firstStageResult[0] : null
+    const firstStageId = firstStage?.id || null
 
     // Try to upload document first (if provided)
     let uploadResult: { url: string; pathname: string } | null = null
@@ -184,8 +183,8 @@ export async function submitApplication(formData: FormData) {
       }
     }
 
-    // Trigger AI recommendation processing if enabled
-    if (job.aiRecommendationAutorun && firstStageId) {
+    // Trigger AI recommendation processing if enabled for the first stage
+    if (firstStage?.aiRecommendationAutorun && firstStageId) {
       // Create a recommendation record in 'processing' state
       const [recommendation] = await db
         .insert(applicationRecommendations)
@@ -199,7 +198,13 @@ export async function submitApplication(formData: FormData) {
         .returning()
 
       // Fire and forget: start background processing without blocking the response
-      processAiRecommendation(newApplication.id, job, {
+      processAiRecommendation(newApplication.id, {
+        id: job.id,
+        organizationId: job.organizationId,
+        title: job.title,
+        description: job.description,
+        aiRecommendationSystemPrompt: firstStage.aiRecommendationSystemPrompt
+      }, {
         id: newApplication.id,
         applicantName: newApplication.applicantName,
         applicantEmail: newApplication.applicantEmail
@@ -363,7 +368,6 @@ export async function triggerAiRecommendation(applicationId: string) {
         organizationId: jobs.organizationId,
         title: jobs.title,
         description: jobs.description,
-        aiRecommendationSystemPrompt: jobs.aiRecommendationSystemPrompt,
       })
       .from(jobs)
       .where(eq(jobs.id, application.jobId))
@@ -377,6 +381,22 @@ export async function triggerAiRecommendation(applicationId: string) {
     }
 
     const job = jobResult[0]
+
+    // Get the current stage data for AI configuration
+    const stageResult = await db
+      .select()
+      .from(jobStages)
+      .where(eq(jobStages.id, application.currentStageId))
+      .limit(1)
+
+    if (stageResult.length === 0) {
+      return {
+        success: false,
+        error: 'Stage not found'
+      }
+    }
+
+    const stage = stageResult[0]
 
     // Create a recommendation record in 'processing' state
     const [recommendation] = await db
@@ -392,7 +412,13 @@ export async function triggerAiRecommendation(applicationId: string) {
 
     // Trigger AI recommendation processing
     setTimeout(() => {
-      processAiRecommendation(applicationId, job, {
+      processAiRecommendation(applicationId, {
+        id: job.id,
+        organizationId: job.organizationId,
+        title: job.title,
+        description: job.description,
+        aiRecommendationSystemPrompt: stage.aiRecommendationSystemPrompt
+      }, {
         id: application.id,
         applicantName: application.applicantName,
         applicantEmail: application.applicantEmail

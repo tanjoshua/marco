@@ -14,8 +14,6 @@ export const jobs = pgTable('jobs', {
   departmentId: uuid('department_id').notNull().references(() => organizationDepartments.id),
   jobType: text('job_type').notNull(),
   status: jobStatusEnum('status').default('draft').notNull(),
-  aiRecommendationAutorun: boolean('ai_recommendation_autorun').default(false).notNull(),
-  aiRecommendationSystemPrompt: text('ai_recommendation_system_prompt'),
   publishedAt: timestamp('published_at'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 })
@@ -29,6 +27,8 @@ export const jobStages = pgTable('job_stages', {
   description: text('description'),
   stageOrder: integer('stage_order').notNull(),
   isDefault: boolean('is_default').default(false),
+  aiRecommendationAutorun: boolean('ai_recommendation_autorun').default(false).notNull(),
+  aiRecommendationSystemPrompt: text('ai_recommendation_system_prompt'),
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow(),
 })

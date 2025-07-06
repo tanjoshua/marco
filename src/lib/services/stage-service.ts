@@ -6,6 +6,8 @@ export interface JobStage {
   name: string;
   description: string;
   order: number;
+  aiRecommendationAutorun?: boolean;
+  aiRecommendationSystemPrompt?: string;
 }
 
 export interface StageTemplate {

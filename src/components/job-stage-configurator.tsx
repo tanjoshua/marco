@@ -13,7 +13,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -71,12 +72,14 @@ export default function JobStageConfigurator({ value, onChange, templates }: Job
     const newStage: JobStage = {
       name: "",
       description: "",
-      order: value.length + 1
+      order: value.length + 1,
+      aiRecommendationAutorun: false,
+      aiRecommendationSystemPrompt: ""
     };
     onChange([...value, newStage]);
   };
 
-  const updateStage = (index: number, field: keyof JobStage, newValue: string | number) => {
+  const updateStage = (index: number, field: keyof JobStage, newValue: string | number | boolean) => {
     const updated = value.map((stage, i) =>
       i === index ? { ...stage, [field]: newValue } : stage
     );
@@ -254,10 +257,41 @@ export default function JobStageConfigurator({ value, onChange, templates }: Job
                         <Label className="text-xs">Description</Label>
                         <Input
                           placeholder="Brief description of this stage"
-                          value={stage.description}
+                          value={stage.description || ""}
                           onChange={(e) => updateStage(index, 'description', e.target.value)}
                         />
                       </div>
+                    </div>
+
+                    {/* AI Recommendation Configuration */}
+                    <div className="space-y-3 border-t pt-3">
+                      <div className="flex items-center justify-between">
+                        <div className="space-y-1">
+                          <Label className="text-xs font-medium">AI Recommendation</Label>
+                          <p className="text-xs text-muted-foreground">
+                            Enable AI-powered candidate recommendations for this stage
+                          </p>
+                        </div>
+                        <Switch
+                          checked={stage.aiRecommendationAutorun || false}
+                          onCheckedChange={(checked) => updateStage(index, 'aiRecommendationAutorun', checked)}
+                        />
+                      </div>
+
+                      {stage.aiRecommendationAutorun && (
+                        <div className="space-y-1">
+                          <Label className="text-xs">AI System Prompt</Label>
+                          <Textarea
+                            placeholder="Provide specific instructions for AI recommendations at this stage..."
+                            value={stage.aiRecommendationSystemPrompt || ""}
+                            onChange={(e) => updateStage(index, 'aiRecommendationSystemPrompt', e.target.value)}
+                            className="min-h-[80px]"
+                          />
+                          <p className="text-xs text-muted-foreground">
+                            This prompt will guide the AI in making recommendations for candidates at this stage.
+                          </p>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </Card>

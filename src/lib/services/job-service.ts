@@ -67,8 +67,6 @@ export async function getJob(jobId: string): Promise<JobWithRelations | null> {
         departmentId: jobs.departmentId,
         jobType: jobs.jobType,
         status: jobs.status,
-        aiRecommendationAutorun: jobs.aiRecommendationAutorun,
-        aiRecommendationSystemPrompt: jobs.aiRecommendationSystemPrompt,
         publishedAt: jobs.publishedAt,
         createdAt: jobs.createdAt,
         location: {
@@ -106,8 +104,6 @@ export async function getOrganizationJobs(organizationId: string): Promise<JobWi
         departmentId: jobs.departmentId,
         jobType: jobs.jobType,
         status: jobs.status,
-        aiRecommendationAutorun: jobs.aiRecommendationAutorun,
-        aiRecommendationSystemPrompt: jobs.aiRecommendationSystemPrompt,
         publishedAt: jobs.publishedAt,
         createdAt: jobs.createdAt,
         location: {
@@ -243,6 +239,8 @@ export async function getJobApplicationsWithRelations(jobId: string): Promise<Ap
           description: jobStages.description,
           stageOrder: jobStages.stageOrder,
           isDefault: jobStages.isDefault,
+          aiRecommendationAutorun: jobStages.aiRecommendationAutorun,
+          aiRecommendationSystemPrompt: jobStages.aiRecommendationSystemPrompt,
           createdAt: jobStages.createdAt,
           updatedAt: jobStages.updatedAt,
         },

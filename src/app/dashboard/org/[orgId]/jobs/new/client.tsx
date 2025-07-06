@@ -62,11 +62,11 @@ const jobFormSchema = z.object({
     stages: z.array(z.object({
         name: z.string().min(1, "Stage name is required"),
         description: z.string(),
-        order: z.number()
+        order: z.number(),
+        aiRecommendationAutorun: z.boolean().optional(),
+        aiRecommendationSystemPrompt: z.string().optional()
     })).optional(),
     publishImmediately: z.boolean(),
-    autoRunAI: z.boolean(),
-    aiSystemPrompt: z.string().optional(),
 });
 
 type JobFormValues = z.infer<typeof jobFormSchema>;
@@ -96,8 +96,6 @@ export default function NewJobClient({
             departmentId: "",
             stages: [],
             publishImmediately: false,
-            autoRunAI: false,
-            aiSystemPrompt: "",
         },
     });
 
@@ -112,8 +110,6 @@ export default function NewJobClient({
                 organizationId: organization.id,
                 status: values.publishImmediately ? 'published' as const : 'draft' as const,
                 publishedAt: values.publishImmediately ? new Date() : null,
-                aiRecommendationAutorun: values.autoRunAI,
-                aiRecommendationSystemPrompt: values.aiSystemPrompt || null,
             };
 
             let result;
@@ -382,63 +378,7 @@ export default function NewJobClient({
                             </CardContent>
                         </Card>
 
-                        {/* AI Configuration */}
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>AI Recommendations</CardTitle>
-                                <CardDescription>
-                                    Configure AI-powered applicant screening for this position
-                                </CardDescription>
-                            </CardHeader>
-                            <CardContent className="space-y-4">
-                                <FormField
-                                    control={form.control}
-                                    name="autoRunAI"
-                                    render={({ field }) => (
-                                        <FormItem className="flex items-center justify-between">
-                                            <div className="space-y-1">
-                                                <FormLabel>Auto-run AI Recommendations</FormLabel>
-                                                <FormDescription>
-                                                    Automatically analyze applications as they are submitted
-                                                </FormDescription>
-                                            </div>
-                                            <div className="flex items-center gap-2">
-                                                <FormControl>
-                                                    <Switch
-                                                        checked={field.value}
-                                                        onCheckedChange={field.onChange}
-                                                    />
-                                                </FormControl>
-                                                <Badge variant={field.value ? "default" : "secondary"}>
-                                                    {field.value ? "Enabled" : "Disabled"}
-                                                </Badge>
-                                            </div>
-                                        </FormItem>
-                                    )}
-                                />
 
-                                <FormField
-                                    control={form.control}
-                                    name="aiSystemPrompt"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>AI System Prompt</FormLabel>
-                                            <FormControl>
-                                                <Textarea
-                                                    placeholder="Describe what kind of applicants you're looking for. For example: 'We need candidates with 3+ years of React experience, strong problem-solving skills, and experience working in fast-paced startup environments. Prioritize candidates who show initiative and have contributed to open-source projects.'"
-                                                    className="min-h-[120px]"
-                                                    {...field}
-                                                />
-                                            </FormControl>
-                                            <FormDescription>
-                                                This prompt will guide the AI in evaluating applications. Be specific about skills, experience, and qualities you value.
-                                            </FormDescription>
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}
-                                />
-                            </CardContent>
-                        </Card>
 
                         {/* Submit Buttons */}
                         <div className="flex flex-col sm:flex-row gap-4 pt-4">

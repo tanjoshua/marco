@@ -227,55 +227,7 @@ export default function JobDetailsContent({ job: initialJob, organization }: Job
                 </CardContent>
             </Card>
 
-            {/* AI Configuration */}
-            <Card>
-                <CardHeader>
-                    <CardTitle>AI Recommendations</CardTitle>
-                    <CardDescription>
-                        AI-powered applicant screening configuration for this position
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    <div className="flex items-center justify-between">
-                        <div className="space-y-1">
-                            <div className="flex items-center gap-2">
-                                <span className="text-sm font-medium">Auto-run AI:</span>
-                                <Badge variant={job.aiRecommendationAutorun ? 'default' : 'outline'}>
-                                    {job.aiRecommendationAutorun ? 'Enabled' : 'Disabled'}
-                                </Badge>
-                            </div>
-                            <p className="text-xs text-muted-foreground">
-                                {job.aiRecommendationAutorun
-                                    ? 'AI will automatically analyze new applications'
-                                    : 'AI analysis must be run manually for each application'
-                                }
-                            </p>
-                        </div>
-                    </div>
 
-                    {job.aiRecommendationSystemPrompt && (
-                        <div className="space-y-2">
-                            <h4 className="text-sm font-medium">AI System Prompt</h4>
-                            <div className="p-3 bg-muted/50 rounded-lg">
-                                <p className="text-sm text-muted-foreground whitespace-pre-wrap">
-                                    {job.aiRecommendationSystemPrompt}
-                                </p>
-                            </div>
-                        </div>
-                    )}
-
-                    {!job.aiRecommendationSystemPrompt && (
-                        <div className="flex items-center gap-2 p-3 bg-muted/50 rounded-lg">
-                            <span className="text-sm text-muted-foreground">
-                                No AI system prompt configured.
-                                <Link href={`/dashboard/org/${organization.id}/jobs/${job.id}/edit`} className="underline hover:no-underline ml-1">
-                                    Edit job
-                                </Link> to add AI screening criteria.
-                            </span>
-                        </div>
-                    )}
-                </CardContent>
-            </Card>
         </div>
     );
 } 
