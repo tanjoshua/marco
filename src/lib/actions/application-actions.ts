@@ -185,12 +185,13 @@ export async function submitApplication(formData: FormData) {
     }
 
     // Trigger AI recommendation processing if enabled
-    if (job.aiRecommendationAutorun) {
+    if (job.aiRecommendationAutorun && firstStageId) {
       // Create a recommendation record in 'processing' state
       const [recommendation] = await db
         .insert(applicationRecommendations)
         .values({
           applicationId: newApplication.id,
+          jobStageId: firstStageId,
           organizationId: job.organizationId,
           processingStatus: aiProcessingStatusEnum.enumValues[0], // 'processing'
           userAcceptanceState: userAcceptanceStateEnum.enumValues[0], // 'pending'
@@ -251,17 +252,21 @@ export async function getJobApplicationsWithRelationsAction(jobId: string) {
   }
 }
 
-export async function getApplicationRecommendation(applicationId: string, organizationId: string) {
+export async function getApplicationRecommendation(applicationId: string, organizationId: string, jobStageId?: string) {
   try {
+    const whereConditions = [
+      eq(applicationRecommendations.applicationId, applicationId),
+      eq(applicationRecommendations.organizationId, organizationId)
+    ]
+    
+    if (jobStageId) {
+      whereConditions.push(eq(applicationRecommendations.jobStageId, jobStageId))
+    }
+    
     const recommendation = await db
       .select()
       .from(applicationRecommendations)
-      .where(
-        and(
-          eq(applicationRecommendations.applicationId, applicationId),
-          eq(applicationRecommendations.organizationId, organizationId)
-        )
-      )
+      .where(and(...whereConditions))
       .limit(1)
 
     return { 
@@ -326,17 +331,28 @@ export async function triggerAiRecommendation(applicationId: string) {
 
     const application = applicationResult[0]
 
-    // Check if AI recommendation already exists and is completed
-    const existingRecommendation = await db
+    // Ensure the application has a current stage
+    if (!application.currentStageId) {
+      return {
+        success: false,
+        error: 'Application has no current stage assigned'
+      }
+    }
+
+    // Check if AI recommendation already exists for this stage
+    const existingRecommendation = application.currentStageId ? await db
       .select()
       .from(applicationRecommendations)
-      .where(eq(applicationRecommendations.applicationId, applicationId))
-      .limit(1)
+      .where(and(
+        eq(applicationRecommendations.applicationId, applicationId),
+        eq(applicationRecommendations.jobStageId, application.currentStageId)
+      ))
+      .limit(1) : []
 
     if (existingRecommendation.length > 0) {
       return {
         success: false,
-        error: 'AI recommendation already exists for this application'
+        error: 'AI recommendation already exists for this application stage'
       }
     }
 
@@ -367,6 +383,7 @@ export async function triggerAiRecommendation(applicationId: string) {
       .insert(applicationRecommendations)
       .values({
         applicationId: applicationId,
+        jobStageId: application.currentStageId,
         organizationId: job.organizationId,
         processingStatus: aiProcessingStatusEnum.enumValues[0], // 'processing'
         userAcceptanceState: userAcceptanceStateEnum.enumValues[0], // 'pending'

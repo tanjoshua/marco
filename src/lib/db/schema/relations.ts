@@ -32,6 +32,7 @@ export const jobStagesRelations = relations(jobStages, ({ one, many }) => ({
     references: [jobs.id],
   }),
   applications: many(applications),
+  recommendations: many(applicationRecommendations),
 }))
 
 // Application relations
@@ -52,6 +53,10 @@ export const applicationRecommendationsRelations = relations(applicationRecommen
   application: one(applications, {
     fields: [applicationRecommendations.applicationId],
     references: [applications.id],
+  }),
+  jobStage: one(jobStages, {
+    fields: [applicationRecommendations.jobStageId],
+    references: [jobStages.id],
   }),
 }))
 

@@ -2,7 +2,7 @@ import { db } from '@/lib/db'
 import { jobs, jobStages, type Job, type NewJob, type JobStage } from '@/lib/db/schema/jobs'
 import { organizationLocations, organizationDepartments } from '@/lib/db/schema/organization'
 import { applications, applicationRecommendations, documents, type Application, type NewApplication, type ApplicationRecommendation, type Document } from '@/lib/db/schema/applications'
-import { eq, desc, asc } from 'drizzle-orm'
+import { eq, desc, asc, and } from 'drizzle-orm'
 
 export interface JobWithRelations extends Job {
   location: {
@@ -250,6 +250,7 @@ export async function getJobApplicationsWithRelations(jobId: string): Promise<Ap
         applicationRecommendations: {
           id: applicationRecommendations.id,
           applicationId: applicationRecommendations.applicationId,
+          jobStageId: applicationRecommendations.jobStageId,
           organizationId: applicationRecommendations.organizationId,
           processingStatus: applicationRecommendations.processingStatus,
           formattedApplication: applicationRecommendations.formattedApplication,
@@ -263,7 +264,10 @@ export async function getJobApplicationsWithRelations(jobId: string): Promise<Ap
       })
       .from(applications)
       .leftJoin(jobStages, eq(applications.currentStageId, jobStages.id))
-      .leftJoin(applicationRecommendations, eq(applications.id, applicationRecommendations.applicationId))
+      .leftJoin(applicationRecommendations, and(
+        eq(applications.id, applicationRecommendations.applicationId),
+        eq(applications.currentStageId, applicationRecommendations.jobStageId)
+      ))
       .where(eq(applications.jobId, jobId))
       .orderBy(desc(applications.createdAt))
 
@@ -318,12 +322,17 @@ export async function getApplicationDetail(applicationId: string): Promise<Appli
       .where(eq(documents.applicationId, applicationId))
       .orderBy(desc(documents.createdAt))
 
-    // Get AI recommendation for this application
-    const recommendationResult = await db
-      .select()
-      .from(applicationRecommendations)
-      .where(eq(applicationRecommendations.applicationId, applicationId))
-      .limit(1)
+    // Get AI recommendation for this application's current stage
+    const recommendationResult = application.currentStageId 
+      ? await db
+          .select()
+          .from(applicationRecommendations)
+          .where(and(
+            eq(applicationRecommendations.applicationId, applicationId),
+            eq(applicationRecommendations.jobStageId, application.currentStageId)
+          ))
+          .limit(1)
+      : []
 
     const recommendation = recommendationResult[0] || null
     

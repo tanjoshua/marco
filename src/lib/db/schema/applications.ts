@@ -23,6 +23,7 @@ export const applications = pgTable('applications', {
 export const applicationRecommendations = pgTable('application_recommendations', {
   id: uuid('id').primaryKey().defaultRandom(),
   applicationId: uuid('application_id').notNull().references(() => applications.id),
+  jobStageId: uuid('job_stage_id').notNull().references(() => jobStages.id),
   organizationId: text('organization_id').notNull(), // WorkOS organization ID
   processingStatus: aiProcessingStatusEnum('processing_status').default('processing').notNull(),
   formattedApplication: text('formatted_application'),
