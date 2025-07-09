@@ -48,7 +48,7 @@ interface ApplicantStageViewProps {
 
 export default function ApplicantStageView({ jobId, organizationId, stages: initialStages, applications: initialApplications }: ApplicantStageViewProps) {
   const router = useRouter();
-  const [stages, setStages] = useState<JobStage[]>(initialStages);
+  const [stages] = useState<JobStage[]>(initialStages);
   const [applications, setApplications] = useState<ApplicationWithRelations[]>(initialApplications);
   const [selectedStageId, setSelectedStageId] = useState<string>("all");
   const [movingApplication, setMovingApplication] = useState<string | null>(null);
@@ -163,6 +163,7 @@ export default function ApplicantStageView({ jobId, organizationId, stages: init
             applicationRecommendations: {
               id: crypto.randomUUID(), // temporary ID
               applicationId: app.id,
+              jobStageId: app.currentStageId || '', // Add the missing field
               organizationId: app.organizationId,
               processingStatus: 'processing' as const,
               formattedApplication: null,

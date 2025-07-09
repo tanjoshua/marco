@@ -1,11 +1,11 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { ThemeToggle } from "@/components/theme-toggle"
 import Link from "next/link"
-import { Rabbit, Clock, Users, Shield, Zap, CheckCircle, BarChart3, Rocket, Search, Target } from "lucide-react"
+import { Rabbit, Clock, Users, Shield, Zap, BarChart3, Rocket, Search, Target } from "lucide-react"
 import { WaitlistForm } from "@/components/waitlist-form"
 import { Toaster } from "sonner"
 import { InteractiveHoverButton } from "@/components/magicui/interactive-hover-button"
@@ -226,94 +226,102 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Pricing Section */}
+      {/* Pricing Section - Coming Soon */}
       <section id="pricing" className="py-20 bg-accent/50">
         <div className="container px-4 max-w-7xl mx-auto">
-          <div className="text-center mb-16">
+          <div className="text-center">
+            <Badge variant="outline" className="mb-6 px-4 py-2">
+              <Clock className="h-4 w-4 mr-2" />
+              Coming Soon
+            </Badge>
             <h2 className="text-3xl sm:text-4xl font-bold mb-4">Pricing</h2>
-            <p className="text-xl text-muted-foreground">
-              Simple, transparent pricing. No long-term contracts required.
+            <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
+              We&apos;re working on simple, transparent pricing plans that will be announced soon.
+              Join our waitlist to be the first to know when the plans are available.
             </p>
-          </div>
-
-          <div className="grid md:grid-cols-3 gap-8 max-w-5xl mx-auto">
-            <Card className="border-2">
-              <CardHeader className="text-center pb-8">
-                <CardTitle className="text-2xl">Starter</CardTitle>
-                <CardDescription>Perfect for trying out AI screening</CardDescription>
-                <div className="mt-4">
-                  <span className="text-4xl font-bold">$20</span>
-                  <span className="text-muted-foreground">/month</span>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <ul className="space-y-3">
-                  <li className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4" />
-                    100 AI screenings/month
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4" />
-                    Job Board
-                  </li>
-                </ul>
-              </CardContent>
-            </Card>
-
-            <Card className="border-2 border-primary/20 relative">
-              <div className="absolute -top-3 left-1/2 transform -translate-x-1/2">
-                <Badge className="bg-primary text-primary-foreground">Most Popular</Badge>
-              </div>
-              <CardHeader className="text-center pb-8">
-                <CardTitle className="text-2xl">Professional</CardTitle>
-                <CardDescription>For growing teams</CardDescription>
-                <div className="mt-4">
-                  <span className="text-4xl font-bold">$199</span>
-                  <span className="text-muted-foreground">/month</span>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <ul className="space-y-3">
-                  <li className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4" />
-                    Everything in Starter
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4" />
-                    2000 AI screenings/month
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4" />
-                    Email support
-                  </li>
-                </ul>
-              </CardContent>
-            </Card>
-
-            <Card className="border-2">
-              <CardHeader className="text-center pb-8">
-                <CardTitle className="text-2xl">Enterprise</CardTitle>
-                <CardDescription>For large organizations</CardDescription>
-                <div className="mt-4">
-                  <span className="text-4xl font-bold">Custom</span>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <ul className="space-y-3">
-                  <li className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4" />
-                    Unlimited AI screenings
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4" />
-                    Priority support
-                  </li>
-                </ul>
-              </CardContent>
-            </Card>
           </div>
         </div>
       </section>
+
+      {/* Commented out detailed pricing cards for now */}
+      {/* 
+      <div className="grid md:grid-cols-3 gap-8 max-w-5xl mx-auto">
+        <Card className="border-2">
+          <CardHeader className="text-center pb-8">
+            <CardTitle className="text-2xl">Starter</CardTitle>
+            <CardDescription>Perfect for trying out AI screening</CardDescription>
+            <div className="mt-4">
+              <span className="text-4xl font-bold">$20</span>
+              <span className="text-muted-foreground">/month</span>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <ul className="space-y-3">
+              <li className="flex items-center gap-2">
+                <CheckCircle className="h-4 w-4" />
+                100 AI screenings/month
+              </li>
+              <li className="flex items-center gap-2">
+                <CheckCircle className="h-4 w-4" />
+                Job Board
+              </li>
+            </ul>
+          </CardContent>
+        </Card>
+
+        <Card className="border-2 border-primary/20 relative">
+          <div className="absolute -top-3 left-1/2 transform -translate-x-1/2">
+            <Badge className="bg-primary text-primary-foreground">Most Popular</Badge>
+          </div>
+          <CardHeader className="text-center pb-8">
+            <CardTitle className="text-2xl">Professional</CardTitle>
+            <CardDescription>For growing teams</CardDescription>
+            <div className="mt-4">
+              <span className="text-4xl font-bold">$199</span>
+              <span className="text-muted-foreground">/month</span>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <ul className="space-y-3">
+              <li className="flex items-center gap-2">
+                <CheckCircle className="h-4 w-4" />
+                Everything in Starter
+              </li>
+              <li className="flex items-center gap-2">
+                <CheckCircle className="h-4 w-4" />
+                2000 AI screenings/month
+              </li>
+              <li className="flex items-center gap-2">
+                <CheckCircle className="h-4 w-4" />
+                Email support
+              </li>
+            </ul>
+          </CardContent>
+        </Card>
+
+        <Card className="border-2">
+          <CardHeader className="text-center pb-8">
+            <CardTitle className="text-2xl">Enterprise</CardTitle>
+            <CardDescription>For large organizations</CardDescription>
+            <div className="mt-4">
+              <span className="text-4xl font-bold">Custom</span>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <ul className="space-y-3">
+              <li className="flex items-center gap-2">
+                <CheckCircle className="h-4 w-4" />
+                Unlimited AI screenings
+              </li>
+              <li className="flex items-center gap-2">
+                <CheckCircle className="h-4 w-4" />
+                Priority support
+              </li>
+            </ul>
+          </CardContent>
+        </Card>
+      </div>
+      */}
 
       {/* CTA Section */}
       <section id="waitlist" className="py-20 ">

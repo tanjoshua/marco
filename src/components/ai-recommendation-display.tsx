@@ -9,7 +9,7 @@ import { ApplicationWithRelations, ApplicationDetailWithRelations } from "@/lib/
 // UI Components
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, CheckCircle2, AlertCircle, Clock } from "lucide-react";
+import { Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 
 // Helper functions for AI recommendation colors
 const getRecommendationBgClass = (recommendation?: string | null) => {
