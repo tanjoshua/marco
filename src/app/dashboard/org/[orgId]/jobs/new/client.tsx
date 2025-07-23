@@ -65,7 +65,7 @@ const jobFormSchema = z.object({
         order: z.number(),
         aiRecommendationAutorun: z.boolean().optional(),
         aiRecommendationSystemPrompt: z.string().optional()
-    })).optional(),
+    })).min(1, "At least one stage is required"),
     publishImmediately: z.boolean(),
 });
 
@@ -94,7 +94,7 @@ export default function NewJobClient({
             jobType: "Full time",
             description: "",
             departmentId: "",
-            stages: [],
+            stages: [], // Will be populated by template selection
             publishImmediately: false,
         },
     });
@@ -114,13 +114,8 @@ export default function NewJobClient({
 
             let result;
 
-            if (values.stages && values.stages.length > 0) {
-                // Use custom stages
-                result = await createJobWithCustomStages(jobData, values.stages);
-            } else {
-                // Use default stages
-                result = await createJob(jobData);
-            }
+            // Since we now require at least 1 stage, always use custom stages
+            result = await createJobWithCustomStages(jobData, values.stages);
 
             if (result.success && result.job) {
                 toast.success("Job Created", {
