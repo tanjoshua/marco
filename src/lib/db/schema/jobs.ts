@@ -21,7 +21,7 @@ export const jobs = pgTable('jobs', {
 // Job stages
 export const jobStages = pgTable('job_stages', {
   id: uuid('id').primaryKey().defaultRandom(),
-  jobId: uuid('job_id').notNull().references(() => jobs.id),
+  jobId: uuid('job_id').notNull().references(() => jobs.id, { onDelete: 'cascade' }),
   organizationId: text('organization_id').notNull(), // WorkOS organization ID
   name: text('name').notNull(),
   description: text('description'),

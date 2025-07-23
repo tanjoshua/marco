@@ -228,17 +228,8 @@ export async function deleteJob(organizationId: string, jobId: string) {
       }
     }
 
-    // First delete related job stages
-    await db
-      .delete(jobStages)
-      .where(
-        and(
-          eq(jobStages.jobId, jobId),
-          eq(jobStages.organizationId, organizationId)
-        )
-      )
-
-    // Then delete the job (only if it belongs to the organization)
+    // Delete the job - CASCADE will automatically handle all related records
+    // (applications, documents, applicationRecommendations, jobStages)
     const deletedJob = await db
       .delete(jobs)
       .where(

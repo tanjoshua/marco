@@ -10,20 +10,20 @@ export const aiProcessingStatusEnum = pgEnum('ai_processing_status', ['processin
 // Applications table
 export const applications = pgTable('applications', {
   id: uuid('id').primaryKey().defaultRandom(),
-  jobId: uuid('job_id').notNull().references(() => jobs.id),
+  jobId: uuid('job_id').notNull().references(() => jobs.id, { onDelete: 'cascade' }),
   organizationId: text('organization_id').notNull(), // WorkOS organization ID
   applicantName: text('applicant_name').notNull(),
   applicantEmail: text('applicant_email').notNull(),
   status: applicationStatusEnum('status').default('submitted').notNull(),
-  currentStageId: uuid('current_stage_id').references(() => jobStages.id),
+  currentStageId: uuid('current_stage_id').references(() => jobStages.id, { onDelete: 'set null' }),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 })
 
 // Application recommendations
 export const applicationRecommendations = pgTable('application_recommendations', {
   id: uuid('id').primaryKey().defaultRandom(),
-  applicationId: uuid('application_id').notNull().references(() => applications.id),
-  jobStageId: uuid('job_stage_id').notNull().references(() => jobStages.id),
+  applicationId: uuid('application_id').notNull().references(() => applications.id, { onDelete: 'cascade' }),
+  jobStageId: uuid('job_stage_id').notNull().references(() => jobStages.id, { onDelete: 'cascade' }),
   organizationId: text('organization_id').notNull(), // WorkOS organization ID
   processingStatus: aiProcessingStatusEnum('processing_status').default('processing').notNull(),
   formattedApplication: text('formatted_application'),
@@ -38,7 +38,7 @@ export const applicationRecommendations = pgTable('application_recommendations',
 // Documents table
 export const documents = pgTable('documents', {
   id: uuid('id').primaryKey().defaultRandom(),
-  applicationId: uuid('application_id').notNull().references(() => applications.id),
+  applicationId: uuid('application_id').notNull().references(() => applications.id, { onDelete: 'cascade' }),
   organizationId: text('organization_id').notNull(), // WorkOS organization ID
   fileName: text('file_name').notNull(),
   filePath: text('file_path').notNull(),
