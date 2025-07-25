@@ -1,0 +1,1054 @@
+# Marco Self-Service Onboarding & Subscription Plan
+
+## Overview
+
+This document outlines a comprehensive self-service onboarding flow for Marco that enables users to create organizations, join teams, and manage subscriptions. The system is designed around organization-based subscriptions (not user-based) using WorkOS for authentication/organization management and Stripe for billing.
+
+## Current State Analysis
+
+Based on the codebase analysis:
+- **Authentication**: WorkOS AuthKit is implemented
+- **Organization Structure**: Dashboard routes to `/dashboard/org/[orgId]`
+- **Current Limitation**: No organization creation flow - users need existing org membership
+- **Missing Components**: Self-service signup, organization creation, subscription management
+
+## Target User Flows
+
+### Flow 1: New User Creates Organization (Team Creator)
+1. User signs up via landing page
+2. User creates new organization
+3. User sets up organization details
+4. User chooses subscription plan (Free/Pro)
+5. User completes onboarding
+6. User lands in organization dashboard
+
+### Flow 2: New User Joins Existing Organization (Team Member)
+1. User receives invitation link
+2. User signs up/signs in
+3. User accepts organization invitation
+4. User completes profile setup
+5. User lands in organization dashboard
+
+### Flow 3: Existing User Creates Additional Organization
+1. User initiates "Create Organization" from dashboard
+2. User sets up new organization details
+3. User chooses subscription plan
+4. User switches to new organization context
+
+## Implementation Plan
+
+### Phase 1: Authentication & Organization Creation Infrastructure
+
+#### 1.1 Update Authentication Flow
+
+**Create Organization Selection/Creation Route** (`src/app/auth/setup/page.tsx`)
+```typescript
+'use client';
+
+import { useUser } from '@workos-inc/authkit-nextjs';
+import { useState, useEffect } from 'react';
+import { CreateOrganizationForm } from '@/components/auth/create-organization-form';
+import { JoinOrganizationForm } from '@/components/auth/join-organization-form';
+import { OrganizationSelector } from '@/components/auth/organization-selector';
+
+export default function AuthSetupPage() {
+  const { user } = useUser();
+  const [organizations, setOrganizations] = useState([]);
+  const [mode, setMode] = useState<'select' | 'create' | 'join'>('select');
+
+  useEffect(() => {
+    // Fetch user's organization memberships
+    fetchUserOrganizations();
+  }, []);
+
+  const fetchUserOrganizations = async () => {
+    // Implementation to fetch user orgs
+  };
+
+  if (organizations.length > 0) {
+    return <OrganizationSelector organizations={organizations} />;
+  }
+
+  return (
+    <div className="min-h-screen flex items-center justify-center">
+      <div className="max-w-md w-full space-y-8">
+        {mode === 'select' && (
+          <div className="text-center space-y-4">
+            <h2 className="text-2xl font-bold">Welcome to Marco</h2>
+            <p className="text-muted-foreground">
+              Get started by creating an organization or joining an existing one.
+            </p>
+            <div className="space-y-2">
+              <Button onClick={() => setMode('create')} className="w-full">
+                Create Organization
+              </Button>
+              <Button onClick={() => setMode('join')} variant="outline" className="w-full">
+                Join Organization
+              </Button>
+            </div>
+          </div>
+        )}
+        
+        {mode === 'create' && <CreateOrganizationForm />}
+        {mode === 'join' && <JoinOrganizationForm />}
+      </div>
+    </div>
+  );
+}
+```
+
+#### 1.2 Update Dashboard Route Logic
+
+**Enhanced Dashboard Router** (`src/app/dashboard/route.ts`)
+```typescript
+import { workos } from "@/lib/workos";
+import { withAuth } from "@workos-inc/authkit-nextjs";
+import { redirect } from "next/navigation";
+
+export async function GET() {
+  const userInfo = await withAuth({ ensureSignedIn: true });
+
+  const orgs = await workos.userManagement.listOrganizationMemberships({
+    userId: userInfo.user.id
+  });
+
+  // If user has no organizations, redirect to setup
+  if (orgs.data.length === 0) {
+    redirect('/auth/setup');
+  }
+
+  // If user has multiple orgs, redirect to org selector
+  if (orgs.data.length > 1) {
+    redirect('/dashboard/select-org');
+  }
+
+  // Single org - redirect directly
+  const selectedOrg = orgs.data[0];
+  redirect(`/dashboard/org/${selectedOrg.organizationId}`);
+}
+```
+
+#### 1.3 Organization Creation Service
+
+**Organization Service** (`src/lib/services/organization-service.ts`)
+```typescript
+import { workos } from '@/lib/workos';
+import { stripe } from '@/lib/stripe';
+
+export interface CreateOrganizationParams {
+  name: string;
+  domain?: string;
+  plan: 'free' | 'pro';
+  userId: string;
+  userEmail: string;
+}
+
+export async function createOrganizationWithSubscription(params: CreateOrganizationParams) {
+  try {
+    // 1. Create WorkOS organization
+    const organization = await workos.organizations.createOrganization({
+      name: params.name,
+      domains: params.domain ? [params.domain] : [],
+    });
+
+    // 2. Add user as admin member
+    await workos.userManagement.createOrganizationMembership({
+      userId: params.userId,
+      organizationId: organization.id,
+      roleSlug: 'admin',
+    });
+
+    // 3. Create Stripe customer and link to organization
+    const customer = await stripe.customers.create({
+      email: params.userEmail,
+      name: params.name,
+      metadata: {
+        organizationId: organization.id,
+        workosOrgId: organization.id,
+      },
+    });
+
+    // 4. Link Stripe customer to WorkOS organization
+    await workos.organizations.updateOrganization({
+      organization: organization.id,
+      stripeCustomerId: customer.id,
+    });
+
+    // 5. Create subscription if Pro plan selected
+    if (params.plan === 'pro') {
+      await createProSubscription(customer.id, organization.id);
+    }
+
+    // 6. Set up default organization data (locations, departments, etc.)
+    await initializeOrganizationDefaults(organization.id);
+
+    return {
+      organization,
+      customer,
+      success: true,
+    };
+  } catch (error) {
+    console.error('Organization creation failed:', error);
+    throw error;
+  }
+}
+
+async function createProSubscription(customerId: string, organizationId: string) {
+  const subscription = await stripe.subscriptions.create({
+    customer: customerId,
+    items: [
+      {
+        price: process.env.STRIPE_PRO_PRICE_ID,
+      },
+    ],
+    metadata: {
+      organizationId,
+    },
+  });
+
+  return subscription;
+}
+
+async function initializeOrganizationDefaults(organizationId: string) {
+  // Create default locations and departments
+  const defaultData = await Promise.all([
+    db.insert(organizationLocations).values({
+      organizationId,
+      name: 'Main Office',
+    }),
+    db.insert(organizationDepartments).values({
+      organizationId,
+      name: 'Engineering',
+    }),
+    db.insert(organizationDepartments).values({
+      organizationId,
+      name: 'Human Resources',
+    }),
+  ]);
+
+  return defaultData;
+}
+```
+
+### Phase 2: Onboarding Components
+
+#### 2.1 Create Organization Form
+
+**Create Organization Component** (`src/components/auth/create-organization-form.tsx`)
+```typescript
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useUser } from '@workos-inc/authkit-nextjs';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import { z } from 'zod';
+import { toast } from 'sonner';
+
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { createOrganizationAction } from '@/lib/actions/organization-actions';
+
+const createOrgSchema = z.object({
+  name: z.string().min(2, 'Organization name must be at least 2 characters'),
+  domain: z.string().optional(),
+  plan: z.enum(['free', 'pro']),
+});
+
+type CreateOrgForm = z.infer<typeof createOrgSchema>;
+
+export function CreateOrganizationForm() {
+  const router = useRouter();
+  const { user } = useUser();
+  const [loading, setLoading] = useState(false);
+
+  const form = useForm<CreateOrgForm>({
+    resolver: zodResolver(createOrgSchema),
+    defaultValues: {
+      plan: 'free',
+    },
+  });
+
+  const onSubmit = async (data: CreateOrgForm) => {
+    if (!user) return;
+
+    setLoading(true);
+    try {
+      const result = await createOrganizationAction({
+        ...data,
+        userId: user.id,
+        userEmail: user.email,
+      });
+
+      if (result.success) {
+        toast.success('Organization created successfully!');
+        router.push(`/dashboard/org/${result.organizationId}`);
+      } else {
+        toast.error(result.error || 'Failed to create organization');
+      }
+    } catch (error) {
+      toast.error('Something went wrong. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Card className="w-full max-w-lg">
+      <CardHeader>
+        <CardTitle>Create Your Organization</CardTitle>
+        <CardDescription>
+          Set up your organization to start using Marco for recruitment.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          <div className="space-y-2">
+            <Label htmlFor="name">Organization Name</Label>
+            <Input
+              id="name"
+              placeholder="Acme Inc."
+              {...form.register('name')}
+            />
+            {form.formState.errors.name && (
+              <p className="text-sm text-red-500">{form.formState.errors.name.message}</p>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="domain">Domain (Optional)</Label>
+            <Input
+              id="domain"
+              placeholder="acme.com"
+              {...form.register('domain')}
+            />
+            <p className="text-xs text-muted-foreground">
+              Users with this email domain can join your organization automatically.
+            </p>
+          </div>
+
+          <div className="space-y-4">
+            <Label>Choose Your Plan</Label>
+            <RadioGroup
+              value={form.watch('plan')}
+              onValueChange={(value) => form.setValue('plan', value as 'free' | 'pro')}
+              className="space-y-4"
+            >
+              <div className="border rounded-lg p-4 space-y-2">
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="free" id="free" />
+                  <Label htmlFor="free" className="text-base font-medium">
+                    Free Plan
+                  </Label>
+                </div>
+                <div className="ml-6 space-y-1">
+                  <p className="text-sm text-muted-foreground">Perfect for getting started</p>
+                  <ul className="text-xs text-muted-foreground space-y-1">
+                    <li>• Unlimited job postings</li>
+                    <li>• Basic application management</li>
+                    <li>• Team collaboration</li>
+                    <li>• Manual candidate review</li>
+                  </ul>
+                </div>
+              </div>
+
+              <div className="border rounded-lg p-4 space-y-2">
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="pro" id="pro" />
+                  <Label htmlFor="pro" className="text-base font-medium">
+                    Pro Plan - $50/month
+                  </Label>
+                </div>
+                <div className="ml-6 space-y-1">
+                  <p className="text-sm text-muted-foreground">Everything in Free, plus:</p>
+                  <ul className="text-xs text-muted-foreground space-y-1">
+                    <li>• AI-powered resume screening</li>
+                    <li>• Smart candidate recommendations</li>
+                    <li>• Automated candidate matching</li>
+                    <li>• Custom AI evaluation prompts</li>
+                  </ul>
+                </div>
+              </div>
+            </RadioGroup>
+          </div>
+
+          <Button type="submit" className="w-full" disabled={loading}>
+            {loading ? 'Creating Organization...' : 'Create Organization'}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+```
+
+#### 2.2 Organization Invitation System
+
+**Invitation Service** (`src/lib/services/invitation-service.ts`)
+```typescript
+import { workos } from '@/lib/workos';
+import { db } from '@/lib/db';
+import { organizationInvitations } from '@/lib/db/schema/organization';
+
+export interface CreateInvitationParams {
+  organizationId: string;
+  email: string;
+  role: 'admin' | 'member';
+  invitedBy: string;
+}
+
+export async function createOrganizationInvitation(params: CreateInvitationParams) {
+  try {
+    // Create invitation in WorkOS
+    const invitation = await workos.userManagement.createInvitation({
+      email: params.email,
+      organizationId: params.organizationId,
+      roleSlug: params.role,
+      inviteAsAdmin: params.role === 'admin',
+    });
+
+    // Store invitation in our database for tracking
+    await db.insert(organizationInvitations).values({
+      id: invitation.id,
+      organizationId: params.organizationId,
+      email: params.email,
+      role: params.role,
+      invitedBy: params.invitedBy,
+      status: 'pending',
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days
+    });
+
+    return { success: true, invitation };
+  } catch (error) {
+    console.error('Failed to create invitation:', error);
+    throw error;
+  }
+}
+
+export async function acceptInvitation(invitationId: string, userId: string) {
+  try {
+    // Accept invitation in WorkOS
+    await workos.userManagement.createOrganizationMembership({
+      invitationId,
+      userId,
+    });
+
+    // Update invitation status in our database
+    await db.update(organizationInvitations)
+      .set({
+        status: 'accepted',
+        acceptedAt: new Date(),
+        acceptedBy: userId,
+      })
+      .where(eq(organizationInvitations.id, invitationId));
+
+    return { success: true };
+  } catch (error) {
+    console.error('Failed to accept invitation:', error);
+    throw error;
+  }
+}
+```
+
+### Phase 3: Subscription Management Integration
+
+#### 3.1 Subscription Settings Page
+
+**Billing Settings Page** (`src/app/dashboard/org/[orgId]/settings/billing/page.tsx`)
+```typescript
+import { withAuth } from '@workos-inc/authkit-nextjs';
+import { workos } from '@/lib/workos';
+import { stripe } from '@/lib/stripe';
+import { SubscriptionOverview } from '@/components/billing/subscription-overview';
+import { UpgradePrompt } from '@/components/billing/upgrade-prompt';
+import { InvoiceHistory } from '@/components/billing/invoice-history';
+
+export default async function BillingPage({ 
+  params 
+}: { 
+  params: Promise<{ orgId: string }> 
+}) {
+  const { orgId } = await params;
+  const userInfo = await withAuth({ ensureSignedIn: true });
+  
+  // Get organization details
+  const organization = await workos.organizations.getOrganization(orgId);
+  
+  // Get current subscription status via WorkOS entitlements
+  const { user } = userInfo;
+  const hasProPlan = user?.entitlements?.includes('ai-features') || false;
+  
+  // Get Stripe customer info if exists
+  let stripeCustomer = null;
+  let subscription = null;
+  
+  if (organization.stripeCustomerId) {
+    stripeCustomer = await stripe.customers.retrieve(organization.stripeCustomerId);
+    
+    if (stripeCustomer && !stripeCustomer.deleted) {
+      const subscriptions = await stripe.subscriptions.list({
+        customer: organization.stripeCustomerId,
+        status: 'active',
+        limit: 1,
+      });
+      subscription = subscriptions.data[0] || null;
+    }
+  }
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <h1 className="text-3xl font-bold">Billing & Subscription</h1>
+        <p className="text-muted-foreground">
+          Manage your organization's subscription and billing information.
+        </p>
+      </div>
+
+      <SubscriptionOverview 
+        organization={organization}
+        hasProPlan={hasProPlan}
+        subscription={subscription}
+      />
+
+      {!hasProPlan && (
+        <UpgradePrompt organizationId={orgId} />
+      )}
+
+      {stripeCustomer && (
+        <InvoiceHistory customerId={organization.stripeCustomerId} />
+      )}
+    </div>
+  );
+}
+```
+
+#### 3.2 Subscription Actions
+
+**Organization Actions** (`src/lib/actions/organization-actions.ts`)
+```typescript
+'use server';
+
+import { withAuth } from '@workos-inc/authkit-nextjs';
+import { workos } from '@/lib/workos';
+import { stripe } from '@/lib/stripe';
+import { createOrganizationWithSubscription } from '@/lib/services/organization-service';
+import { revalidatePath } from 'next/cache';
+
+export async function createOrganizationAction(params: {
+  name: string;
+  domain?: string;
+  plan: 'free' | 'pro';
+  userId: string;
+  userEmail: string;
+}) {
+  try {
+    const result = await createOrganizationWithSubscription(params);
+    
+    revalidatePath('/dashboard');
+    
+    return {
+      success: true,
+      organizationId: result.organization.id,
+    };
+  } catch (error) {
+    console.error('Create organization action failed:', error);
+    return {
+      success: false,
+      error: 'Failed to create organization',
+    };
+  }
+}
+
+export async function upgradeToProAction(organizationId: string) {
+  try {
+    const userInfo = await withAuth({ ensureSignedIn: true });
+    
+    // Verify user is admin of the organization
+    const membership = await workos.userManagement.getOrganizationMembership({
+      organizationId,
+      userId: userInfo.user.id,
+    });
+    
+    if (membership.role?.slug !== 'admin') {
+      throw new Error('Only organization admins can upgrade subscriptions');
+    }
+
+    // Get organization
+    const organization = await workos.organizations.getOrganization(organizationId);
+    
+    let customerId = organization.stripeCustomerId;
+    
+    // Create Stripe customer if doesn't exist
+    if (!customerId) {
+      const customer = await stripe.customers.create({
+        email: userInfo.user.email,
+        name: organization.name,
+        metadata: {
+          organizationId: organization.id,
+        },
+      });
+      
+      // Link customer to organization
+      await workos.organizations.updateOrganization({
+        organization: organization.id,
+        stripeCustomerId: customer.id,
+      });
+      
+      customerId = customer.id;
+    }
+
+    // Create checkout session
+    const session = await stripe.checkout.sessions.create({
+      customer: customerId,
+      line_items: [
+        {
+          price: process.env.STRIPE_PRO_PRICE_ID,
+          quantity: 1,
+        },
+      ],
+      mode: 'subscription',
+      success_url: `${process.env.NEXT_PUBLIC_APP_URL}/dashboard/org/${organizationId}/settings/billing?success=true`,
+      cancel_url: `${process.env.NEXT_PUBLIC_APP_URL}/dashboard/org/${organizationId}/settings/billing?canceled=true`,
+      metadata: {
+        organizationId,
+      },
+    });
+
+    return {
+      success: true,
+      checkoutUrl: session.url,
+    };
+  } catch (error) {
+    console.error('Upgrade to pro failed:', error);
+    return {
+      success: false,
+      error: 'Failed to initiate upgrade',
+    };
+  }
+}
+
+export async function cancelSubscriptionAction(organizationId: string) {
+  try {
+    const userInfo = await withAuth({ ensureSignedIn: true });
+    
+    // Verify user is admin
+    const membership = await workos.userManagement.getOrganizationMembership({
+      organizationId,
+      userId: userInfo.user.id,
+    });
+    
+    if (membership.role?.slug !== 'admin') {
+      throw new Error('Only organization admins can cancel subscriptions');
+    }
+
+    // Get organization
+    const organization = await workos.organizations.getOrganization(organizationId);
+    
+    if (!organization.stripeCustomerId) {
+      throw new Error('No subscription found');
+    }
+
+    // Find active subscription
+    const subscriptions = await stripe.subscriptions.list({
+      customer: organization.stripeCustomerId,
+      status: 'active',
+      limit: 1,
+    });
+
+    const subscription = subscriptions.data[0];
+    if (!subscription) {
+      throw new Error('No active subscription found');
+    }
+
+    // Cancel at period end
+    await stripe.subscriptions.update(subscription.id, {
+      cancel_at_period_end: true,
+    });
+
+    revalidatePath(`/dashboard/org/${organizationId}/settings/billing`);
+
+    return {
+      success: true,
+      message: 'Subscription will be canceled at the end of the current billing period',
+    };
+  } catch (error) {
+    console.error('Cancel subscription failed:', error);
+    return {
+      success: false,
+      error: 'Failed to cancel subscription',
+    };
+  }
+}
+```
+
+### Phase 4: Enhanced Database Schema
+
+#### 4.1 Add Organization Invitation Table
+
+**Organization Schema Updates** (`src/lib/db/schema/organization.ts`)
+```typescript
+import { pgTable, text, timestamp, uuid, pgEnum } from 'drizzle-orm/pg-core'
+
+// Add invitation status enum
+export const invitationStatusEnum = pgEnum('invitation_status', ['pending', 'accepted', 'expired', 'revoked'])
+
+// Organization invitations tracking
+export const organizationInvitations = pgTable('organization_invitations', {
+  id: text('id').primaryKey(), // WorkOS invitation ID
+  organizationId: text('organization_id').notNull(),
+  email: text('email').notNull(),
+  role: text('role').notNull(), // 'admin' or 'member'
+  invitedBy: text('invited_by').notNull(), // User ID who sent invitation
+  status: invitationStatusEnum('status').default('pending').notNull(),
+  expiresAt: timestamp('expires_at').notNull(),
+  acceptedAt: timestamp('accepted_at'),
+  acceptedBy: text('accepted_by'), // User ID who accepted
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+})
+
+// Organization onboarding status
+export const organizationOnboarding = pgTable('organization_onboarding', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  organizationId: text('organization_id').notNull().unique(),
+  completedSteps: text('completed_steps').array().default([]).notNull(),
+  currentStep: text('current_step').default('setup').notNull(),
+  completedAt: timestamp('completed_at'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+})
+
+// Types
+export type OrganizationInvitation = typeof organizationInvitations.$inferSelect
+export type NewOrganizationInvitation = typeof organizationInvitations.$inferInsert
+
+export type OrganizationOnboarding = typeof organizationOnboarding.$inferSelect
+export type NewOrganizationOnboarding = typeof organizationOnboarding.$inferInsert
+```
+
+### Phase 5: Onboarding Flow Components
+
+#### 5.1 Multi-Step Onboarding
+
+**Onboarding Wizard** (`src/components/onboarding/onboarding-wizard.tsx`)
+```typescript
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { Progress } from '@/components/ui/progress';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+
+import { OrganizationSetupStep } from './steps/organization-setup-step';
+import { TeamInviteStep } from './steps/team-invite-step';
+import { IntegrationStep } from './steps/integration-step';
+import { CompletionStep } from './steps/completion-step';
+
+const ONBOARDING_STEPS = [
+  { id: 'setup', title: 'Organization Setup', component: OrganizationSetupStep },
+  { id: 'team', title: 'Invite Team', component: TeamInviteStep },
+  { id: 'integrations', title: 'Integrations', component: IntegrationStep },
+  { id: 'complete', title: 'Complete', component: CompletionStep },
+];
+
+interface OnboardingWizardProps {
+  organizationId: string;
+  initialStep?: string;
+  completedSteps?: string[];
+}
+
+export function OnboardingWizard({ 
+  organizationId, 
+  initialStep = 'setup',
+  completedSteps = [] 
+}: OnboardingWizardProps) {
+  const router = useRouter();
+  const [currentStepIndex, setCurrentStepIndex] = useState(
+    ONBOARDING_STEPS.findIndex(step => step.id === initialStep)
+  );
+  const [completed, setCompleted] = useState(new Set(completedSteps));
+
+  const currentStep = ONBOARDING_STEPS[currentStepIndex];
+  const progress = ((currentStepIndex + 1) / ONBOARDING_STEPS.length) * 100;
+
+  const handleNext = () => {
+    const nextIndex = currentStepIndex + 1;
+    if (nextIndex < ONBOARDING_STEPS.length) {
+      setCurrentStepIndex(nextIndex);
+      setCompleted(prev => new Set([...prev, currentStep.id]));
+    }
+  };
+
+  const handleSkip = () => {
+    handleNext();
+  };
+
+  const handleComplete = () => {
+    router.push(`/dashboard/org/${organizationId}`);
+  };
+
+  const CurrentStepComponent = currentStep.component;
+
+  return (
+    <div className="min-h-screen bg-background flex items-center justify-center p-4">
+      <div className="w-full max-w-2xl space-y-6">
+        <div className="space-y-2">
+          <div className="flex justify-between text-sm text-muted-foreground">
+            <span>Step {currentStepIndex + 1} of {ONBOARDING_STEPS.length}</span>
+            <span>{Math.round(progress)}% complete</span>
+          </div>
+          <Progress value={progress} className="w-full" />
+        </div>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>{currentStep.title}</CardTitle>
+            <CardDescription>
+              Set up your organization to get the most out of Marco.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <CurrentStepComponent
+              organizationId={organizationId}
+              onNext={handleNext}
+              onSkip={handleSkip}
+              onComplete={handleComplete}
+              isLastStep={currentStepIndex === ONBOARDING_STEPS.length - 1}
+            />
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+```
+
+### Phase 6: Navigation & User Experience
+
+#### 6.1 Enhanced App Sidebar
+
+**Updated App Sidebar** (`src/components/app-sidebar.tsx`)
+```typescript
+// Add to existing sidebar navigation items
+
+const navigationItems = [
+  // ... existing items
+  {
+    title: "Settings",
+    items: [
+      {
+        title: "Organization",
+        url: `/dashboard/org/${orgId}/settings`,
+        icon: Building,
+      },
+      {
+        title: "Billing",
+        url: `/dashboard/org/${orgId}/settings/billing`,
+        icon: CreditCard,
+        badge: !hasProPlan ? "Upgrade" : undefined,
+      },
+      {
+        title: "Team",
+        url: `/dashboard/org/${orgId}/settings/team`,
+        icon: Users,
+      },
+    ],
+  },
+];
+
+// Add organization switcher in sidebar footer
+<SidebarFooter>
+  <OrganizationSwitcher currentOrg={org} />
+  <UserDropdown user={userInfo.user} />
+</SidebarFooter>
+```
+
+#### 6.2 Organization Switcher
+
+**Organization Switcher Component** (`src/components/organization-switcher.tsx`)
+```typescript
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Check, ChevronsUpDown, Plus } from 'lucide-react';
+
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+
+interface OrganizationSwitcherProps {
+  currentOrg: any;
+  organizations?: any[];
+}
+
+export function OrganizationSwitcher({ currentOrg, organizations = [] }: OrganizationSwitcherProps) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+
+  const handleOrgSwitch = (orgId: string) => {
+    router.push(`/dashboard/org/${orgId}`);
+    setOpen(false);
+  };
+
+  const handleCreateOrg = () => {
+    router.push('/auth/setup?mode=create');
+    setOpen(false);
+  };
+
+  return (
+    <DropdownMenu open={open} onOpenChange={setOpen}>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="outline"
+          role="combobox"
+          aria-expanded={open}
+          className="w-full justify-between"
+        >
+          <div className="flex items-center gap-2">
+            <div className="h-6 w-6 rounded bg-primary/10 flex items-center justify-center">
+              {currentOrg.name.charAt(0).toUpperCase()}
+            </div>
+            <span className="truncate">{currentOrg.name}</span>
+          </div>
+          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="w-full min-w-[200px]">
+        {organizations.map((org) => (
+          <DropdownMenuItem
+            key={org.id}
+            onSelect={() => handleOrgSwitch(org.id)}
+            className="flex items-center gap-2"
+          >
+            <div className="h-6 w-6 rounded bg-primary/10 flex items-center justify-center">
+              {org.name.charAt(0).toUpperCase()}
+            </div>
+            <span className="truncate">{org.name}</span>
+            {currentOrg.id === org.id && <Check className="ml-auto h-4 w-4" />}
+          </DropdownMenuItem>
+        ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={handleCreateOrg} className="flex items-center gap-2">
+          <Plus className="h-4 w-4" />
+          Create Organization
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+```
+
+### Phase 7: Email Templates & Notifications
+
+#### 7.1 Invitation Email Template
+
+**WorkOS Email Template Configuration**
+```html
+<!-- Configure in WorkOS Dashboard -->
+<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+  <div style="background: #f8f9fa; padding: 20px; text-align: center;">
+    <h1 style="color: #1a1a1a;">You're invited to join {{organization_name}} on Marco</h1>
+  </div>
+  
+  <div style="padding: 30px 20px;">
+    <p>Hi there,</p>
+    
+    <p>{{inviter_name}} has invited you to join <strong>{{organization_name}}</strong> on Marco, our AI-powered recruitment platform.</p>
+    
+    <div style="text-align: center; margin: 30px 0;">
+      <a href="{{invitation_url}}" style="background: #007bff; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">
+        Accept Invitation
+      </a>
+    </div>
+    
+    <p style="color: #666; font-size: 14px;">
+      This invitation will expire in 7 days. If you don't want to join this organization, you can safely ignore this email.
+    </p>
+  </div>
+</div>
+```
+
+## Implementation Timeline
+
+### Week 1-2: Infrastructure Setup
+- [ ] Update authentication flow
+- [ ] Create organization services
+- [ ] Database schema updates
+- [ ] Basic onboarding components
+
+### Week 3-4: Subscription Integration
+- [ ] Stripe checkout integration
+- [ ] WorkOS entitlements setup
+- [ ] Billing management pages
+- [ ] Subscription actions
+
+### Week 5-6: Invitation System
+- [ ] Invitation service
+- [ ] Email templates
+- [ ] Team management UI
+- [ ] Invitation acceptance flow
+
+### Week 7-8: Enhanced UX
+- [ ] Multi-step onboarding
+- [ ] Organization switcher
+- [ ] Dashboard enhancements
+- [ ] Settings pages
+
+### Week 9-10: Testing & Polish
+- [ ] End-to-end testing
+- [ ] Error handling
+- [ ] Performance optimization
+- [ ] Documentation
+
+## Success Metrics
+
+### Onboarding Metrics
+- **Completion Rate**: % of users who complete full onboarding
+- **Time to First Value**: Time from signup to first job posting
+- **Drop-off Points**: Where users abandon the flow
+
+### Subscription Metrics
+- **Conversion Rate**: Free to Pro upgrade rate
+- **Time to Upgrade**: Average time from signup to first subscription
+- **Retention Rate**: Monthly subscription retention
+
+### Team Metrics
+- **Invitation Acceptance Rate**: % of invitations accepted
+- **Team Size Distribution**: Average team sizes
+- **Multi-org Usage**: Users managing multiple organizations
+
+## Risk Mitigation
+
+### Technical Risks
+1. **WorkOS API Limits**: Implement rate limiting and error handling
+2. **Stripe Integration Failures**: Comprehensive webhook handling
+3. **Database Consistency**: Transaction management for multi-step operations
+
+### User Experience Risks
+1. **Complex Onboarding**: A/B testing for flow optimization
+2. **Billing Confusion**: Clear pricing communication
+3. **Invitation Spam**: Rate limiting and validation
+
+### Business Risks
+1. **Low Conversion**: Multiple upgrade touchpoints
+2. **Support Load**: Self-service documentation
+3. **Churn**: Clear value demonstration in onboarding
+
+## Conclusion
+
+This self-service onboarding system creates a seamless experience for users to:
+1. **Create organizations** with clear subscription choices
+2. **Invite team members** with proper role management
+3. **Manage subscriptions** at the organization level
+4. **Scale their usage** as their recruitment needs grow
+
+The system leverages WorkOS for authentication/organization management and Stripe for billing, creating a robust foundation for sustainable growth while maintaining excellent user experience.
