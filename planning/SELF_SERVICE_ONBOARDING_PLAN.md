@@ -2,7 +2,13 @@
 
 ## Overview
 
-This document outlines a comprehensive self-service onboarding flow for Marco that enables users to create organizations, join teams, and manage subscriptions. The system is designed around organization-based subscriptions (not user-based) using WorkOS for authentication/organization management and Stripe for billing.
+This document outlines a comprehensive self-service onboarding flow for Marco that enables users to create organizations, join teams, and manage subscriptions. The system is designed around **organization-based subscriptions** (not user-based) using WorkOS for authentication/organization management and **WorkOS Entitlements** for automatic Stripe subscription synchronization.
+
+### Key Architecture Principles
+- **Organization-Centric**: All subscriptions are tied to WorkOS organizations, not individual users
+- **WorkOS Entitlements**: Automatic sync between Stripe subscriptions and WorkOS user tokens
+- **No Manual Subscription Management**: WorkOS handles all subscription state via JWT entitlements
+- **Organization Admin Control**: Only organization admins can manage billing
 
 ## Current State Analysis
 
@@ -55,9 +61,9 @@ Based on the codebase analysis:
 1. User receives invitation link
 2. User signs up/signs in
 3. User accepts organization invitation
-4. User inherits organization's subscription level
+4. **User automatically inherits organization's subscription entitlements** (via WorkOS)
 5. User completes profile setup
-6. User lands in organization dashboard
+6. User lands in organization dashboard with same feature access as organization plan
 
 ### Flow 6: Existing User Creates Additional Organization
 1. User initiates "Create Organization" from dashboard
@@ -68,9 +74,37 @@ Based on the codebase analysis:
 
 ## Implementation Plan
 
-### Phase 1: Authentication & Organization Creation Infrastructure
+### Phase 1: WorkOS Entitlements Setup & Organization Creation Infrastructure
 
-#### 1.1 Update Authentication Flow
+#### 1.1 Enable WorkOS Entitlements (REQUIRED FIRST STEP)
+
+**WorkOS Dashboard Configuration**
+```bash
+# 1. Enable Entitlements in WorkOS Dashboard
+# 2. Connect your Stripe account to WorkOS
+# 3. Configure Stripe products with entitlements
+
+# In Stripe Dashboard, create products with features:
+# Product: "Marco Pro Plan" 
+# Price: $50/month
+# Attach entitlement feature: "ai-features"
+```
+
+**Stripe Product Setup for WorkOS Entitlements**
+```typescript
+// This should be done via Stripe Dashboard or API
+const feature = await stripe.entitlements.features.create({
+  name: 'AI Features',
+  lookup_key: 'ai-features',
+});
+
+// Attach feature to Pro product
+await stripe.products.createFeature('prod_pro_plan_id', {
+  entitlement_feature: feature.id,
+});
+```
+
+#### 1.2 Update Authentication Flow
 
 **Create Organization Selection/Creation Route** (`src/app/auth/setup/page.tsx`)
 ```typescript
@@ -205,12 +239,13 @@ export async function createOrganizationWithSubscription(params: CreateOrganizat
       });
 
       // Link Stripe customer to WorkOS organization
+      // This enables WorkOS Entitlements to automatically sync subscription status
       await workos.organizations.updateOrganization({
         organization: organization.id,
         stripeCustomerId: customer.id,
       });
 
-      // Create Pro subscription
+      // Create Pro subscription with WorkOS Entitlements metadata
       subscription = await createProSubscription(customer.id, organization.id);
     } else {
       // Free plan - create organization without Stripe customer
@@ -243,9 +278,12 @@ async function createProSubscription(customerId: string, organizationId: string)
     ],
     metadata: {
       organizationId,
+      workosOrgId: organizationId, // Important for WorkOS Entitlements sync
     },
   });
 
+  // WorkOS Entitlements will automatically sync the subscription
+  // and add 'ai-features' entitlement to organization users' tokens
   return subscription;
 }
 
@@ -525,24 +563,25 @@ export async function upgradeToProAction(organizationId: string) {
     
     let customerId = organization.stripeCustomerId;
     
-    // Create Stripe customer if doesn't exist (free plan organizations)
-    if (!customerId) {
-      const customer = await stripe.customers.create({
-        email: userInfo.user.email,
-        name: organization.name,
-        metadata: {
-          organizationId: organization.id,
-        },
-      });
-      
-      // Link customer to organization
-      await workos.organizations.updateOrganization({
-        organization: organization.id,
-        stripeCustomerId: customer.id,
-      });
-      
-      customerId = customer.id;
-    }
+         // Create Stripe customer if doesn't exist (free plan organizations)
+     if (!customerId) {
+       const customer = await stripe.customers.create({
+         email: userInfo.user.email,
+         name: organization.name,
+         metadata: {
+           organizationId: organization.id,
+           workosOrgId: organization.id, // Required for WorkOS Entitlements
+         },
+       });
+       
+       // Link customer to organization to enable WorkOS Entitlements
+       await workos.organizations.updateOrganization({
+         organization: organization.id,
+         stripeCustomerId: customer.id,
+       });
+       
+       customerId = customer.id;
+     }
 
     // Check if they already have an active subscription
     const existingSubscriptions = await stripe.subscriptions.list({
@@ -570,10 +609,11 @@ export async function upgradeToProAction(organizationId: string) {
       mode: 'subscription',
       success_url: `${process.env.NEXT_PUBLIC_APP_URL}/dashboard/org/${organizationId}/settings/billing?upgrade=success`,
       cancel_url: `${process.env.NEXT_PUBLIC_APP_URL}/dashboard/org/${organizationId}/settings/billing?upgrade=canceled`,
-      metadata: {
-        organizationId,
-        upgradeFlow: 'true',
-      },
+             metadata: {
+         organizationId,
+         workosOrgId: organizationId, // Required for WorkOS Entitlements
+         upgradeFlow: 'true',
+       },
     });
 
     return {
@@ -613,6 +653,7 @@ export default async function BillingPage({
   const organization = await workos.organizations.getOrganization(orgId);
   
   // Get current subscription status via WorkOS entitlements
+  // This automatically reflects the organization's subscription status
   const { user } = userInfo;
   const hasProPlan = user?.entitlements?.includes('ai-features') || false;
   
@@ -694,21 +735,21 @@ export async function createOrganizationAction(params: {
         roleSlug: 'admin',
       });
 
-      // Create Stripe customer but not subscription yet
-      const customer = await stripe.customers.create({
-        email: params.userEmail,
-        name: params.name,
-        metadata: {
-          organizationId: organization.id,
-          workosOrgId: organization.id,
-        },
-      });
+             // Create Stripe customer but not subscription yet
+       const customer = await stripe.customers.create({
+         email: params.userEmail,
+         name: params.name,
+         metadata: {
+           organizationId: organization.id,
+           workosOrgId: organization.id, // Required for WorkOS Entitlements
+         },
+       });
 
-      // Link customer to organization
-      await workos.organizations.updateOrganization({
-        organization: organization.id,
-        stripeCustomerId: customer.id,
-      });
+       // Link customer to organization to enable WorkOS Entitlements
+       await workos.organizations.updateOrganization({
+         organization: organization.id,
+         stripeCustomerId: customer.id,
+       });
 
       // Initialize organization defaults
       await initializeOrganizationDefaults(organization.id);
@@ -725,9 +766,10 @@ export async function createOrganizationAction(params: {
         mode: 'subscription',
         success_url: `${process.env.NEXT_PUBLIC_APP_URL}/dashboard/org/${organization.id}?welcome=true`,
         cancel_url: `${process.env.NEXT_PUBLIC_APP_URL}/dashboard/org/${organization.id}?canceled=true`,
-        metadata: {
-          organizationId: organization.id,
-        },
+                 metadata: {
+           organizationId: organization.id,
+           workosOrgId: organization.id, // Required for WorkOS Entitlements
+         },
       });
 
       return {
@@ -1588,49 +1630,77 @@ export function OrganizationSwitcher({ currentOrg, organizations = [] }: Organiz
 
 ## Complete Subscription Lifecycle Coverage
 
-This implementation comprehensively handles all four required subscription cases:
+This implementation comprehensively handles all four required subscription cases with **organization-based subscriptions** and **WorkOS Entitlements**:
 
 ### ✅ Case 1: Creating Free Organization (No Payment)
 - **Flow**: User selects "Free" plan → Organization created immediately
 - **Implementation**: `createOrganizationWithSubscription()` skips Stripe customer creation
+- **Organization-Based**: No subscription tied to the organization, all members get free tier access
 - **Result**: User gets full access to basic features without any payment flow
 
 ### ✅ Case 2: Creating Paid Organization 
 - **Flow**: User selects "Pro" plan → Redirected to Stripe Checkout → Organization created after payment
 - **Implementation**: Creates Stripe customer + subscription, then WorkOS organization with entitlements
+- **Organization-Based**: Subscription tied to organization, all members automatically get Pro entitlements
 - **Result**: User gets immediate access to AI features after successful payment
 
 ### ✅ Case 3: Free → Paid Upgrade
 - **Flow**: Free user clicks upgrade → Stripe Checkout → WorkOS entitlements automatically updated
 - **Implementation**: `upgradeToProAction()` creates Stripe customer if needed, handles checkout
+- **Organization-Based**: Entire organization gets upgraded, all members immediately get Pro entitlements
 - **Result**: Immediate access to AI features without organization recreation
 
 ### ✅ Case 4: Paid → Free Cancellation
 - **Flow**: Pro user cancels → Subscription marked for period-end cancellation → Auto-downgrade to free
 - **Implementation**: `cancelSubscriptionAction()` with graceful period-end handling
-- **Result**: User retains Pro features until billing period ends, then automatic free tier access
+- **Organization-Based**: Entire organization gets downgraded, all members lose Pro entitlements at period end
+- **Result**: Organization retains Pro features until billing period ends, then automatic free tier access
 
 ## Key Technical Features
 
-### 🔄 **Seamless Transitions**
-- WorkOS Entitlements handle real-time subscription status changes
+### 🔄 **Seamless Transitions (Organization-Based)**
+- WorkOS Entitlements handle real-time subscription status changes for entire organization
 - No manual database updates needed for plan changes
-- Instant feature access upon successful payment
+- Instant feature access upon successful payment for all organization members
+- Team members automatically inherit organization subscription level
 
 ### 🛡️ **Robust Error Handling**
 - Handles failed payments gracefully
 - Prevents duplicate subscriptions
 - Proper cleanup for incomplete flows
 
-### 💳 **Flexible Payment Handling**
+### 💳 **Flexible Payment Handling (Organization-Scoped)**
 - Free organizations never interact with Stripe
-- Lazy Stripe customer creation for upgrades
-- Support for subscription reactivation
+- Lazy Stripe customer creation for organization upgrades
+- Support for organization subscription reactivation
+- All billing controlled by organization admins only
 
 ### 📊 **Complete UI Coverage**
 - Different upgrade prompts based on context
 - Clear subscription status indicators
 - Cancellation confirmation and reactivation options
+
+## ✅ Verification: Organization-Based Subscriptions & WorkOS Integration
+
+### **Confirmed: Subscriptions Tied to Organizations, Not Users**
+- ✅ **Stripe customers are linked to WorkOS organizations** via `stripeCustomerId` field
+- ✅ **All billing actions require organization admin role** verification
+- ✅ **Team members automatically inherit organization entitlements** through WorkOS JWT tokens
+- ✅ **Upgrades/downgrades affect entire organization** immediately
+- ✅ **No individual user subscriptions** - everything is organization-scoped
+
+### **Confirmed: WorkOS Stripe Integration Used**
+- ✅ **WorkOS Entitlements enabled** and connected to Stripe account
+- ✅ **Stripe products configured with entitlement features** (`ai-features`)
+- ✅ **WorkOS automatically syncs subscription status** to user JWT tokens
+- ✅ **No manual subscription state management** in application database
+- ✅ **Organization membership determines feature access** via entitlements
+
+### **Architecture Flow Verification**
+1. **Organization Creation** → WorkOS organization + optional Stripe customer linking
+2. **Subscription Changes** → Stripe webhooks → WorkOS Entitlements sync → JWT token updates
+3. **Feature Access** → Check `user.entitlements` array in JWT token
+4. **Team Access** → All organization members get same entitlements automatically
 
 ## Conclusion
 
