@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-Based on analysis of the Marco codebase, this document outlines a comprehensive plan to implement a freemium model for the AI-powered recruitment platform. The core strategy is to offer all base recruitment features for free while monetizing the AI capabilities at $50/month, leveraging existing WorkOS authentication and adding Stripe for billing.
+Based on analysis of the Marco codebase, this document outlines a comprehensive plan to implement a two-tier paid subscription model for the AI-powered recruitment platform. The core strategy is to offer basic recruitment features at $10/month (Basic plan) and AI capabilities at $50/month (Pro plan), leveraging existing WorkOS authentication and Stripe integration.
 
 ## Current System Analysis
 
@@ -33,9 +33,9 @@ Based on analysis of the Marco codebase, this document outlines a comprehensive 
    - Background processing with error handling
    - Real-time status updates
 
-## Freemium Model Structure
+## Two-Tier Subscription Model Structure
 
-### Free Plan Features
+### Basic Plan Features ($10/month)
 - ✅ Job posting creation and management
 - ✅ Application collection and storage
 - ✅ File upload (resumes, documents)
@@ -46,6 +46,7 @@ Based on analysis of the Marco codebase, this document outlines a comprehensive 
 - ✅ Basic analytics and reporting
 
 ### Pro Plan Features ($50/month)
+- ✅ **All Basic Plan Features**
 - 🔒 **AI Resume Screening** - Automatic parsing and analysis
 - 🔒 **AI Candidate Recommendations** - Smart ranking and scoring
 - 🔒 **AI Candidate Matching** - Skills and experience analysis
