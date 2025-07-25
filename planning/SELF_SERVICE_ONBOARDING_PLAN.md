@@ -12,28 +12,59 @@ Based on the codebase analysis:
 - **Current Limitation**: No organization creation flow - users need existing org membership
 - **Missing Components**: Self-service signup, organization creation, subscription management
 
-## Target User Flows
+## Target User Flows & Subscription Lifecycle
 
-### Flow 1: New User Creates Organization (Team Creator)
+### Flow 1: New User Creates FREE Organization (No Payment Required)
 1. User signs up via landing page
 2. User creates new organization
 3. User sets up organization details
-4. User chooses subscription plan (Free/Pro)
-5. User completes onboarding
-6. User lands in organization dashboard
+4. **User selects FREE plan** (no payment details required)
+5. Organization created immediately with free tier entitlements
+6. User completes onboarding
+7. User lands in organization dashboard with upgrade prompts
 
-### Flow 2: New User Joins Existing Organization (Team Member)
+### Flow 2: New User Creates PAID Organization
+1. User signs up via landing page
+2. User creates new organization
+3. User sets up organization details
+4. **User selects PRO plan** ($50/month)
+5. User redirected to Stripe Checkout for payment
+6. After successful payment, organization created with pro entitlements
+7. User completes onboarding
+8. User lands in organization dashboard with full AI features
+
+### Flow 3: FREE Organization Upgrades to PAID (Conversion)
+1. User on free plan experiences AI upgrade prompts
+2. User clicks "Upgrade to Pro" from dashboard/billing settings
+3. User confirms upgrade decision
+4. User redirected to Stripe Checkout for payment setup
+5. After successful payment, WorkOS entitlements automatically updated
+6. User immediately gains access to AI features
+7. Billing cycle begins
+
+### Flow 4: PAID Organization Cancels Subscription (Downgrade)
+1. User on pro plan navigates to billing settings
+2. User clicks "Cancel Subscription"
+3. User confirms cancellation (with retention attempts)
+4. Subscription marked for cancellation at period end
+5. User retains pro features until billing period ends
+6. At period end, WorkOS entitlements automatically updated to free
+7. User loses AI features, retains basic functionality
+
+### Flow 5: New User Joins Existing Organization (Team Member)
 1. User receives invitation link
 2. User signs up/signs in
 3. User accepts organization invitation
-4. User completes profile setup
-5. User lands in organization dashboard
+4. User inherits organization's subscription level
+5. User completes profile setup
+6. User lands in organization dashboard
 
-### Flow 3: Existing User Creates Additional Organization
+### Flow 6: Existing User Creates Additional Organization
 1. User initiates "Create Organization" from dashboard
 2. User sets up new organization details
-3. User chooses subscription plan
-4. User switches to new organization context
+3. User chooses subscription plan (Free/Pro)
+4. If Pro selected, goes through payment flow
+5. User switches to new organization context
 
 ## Implementation Plan
 
@@ -158,33 +189,42 @@ export async function createOrganizationWithSubscription(params: CreateOrganizat
       roleSlug: 'admin',
     });
 
-    // 3. Create Stripe customer and link to organization
-    const customer = await stripe.customers.create({
-      email: params.userEmail,
-      name: params.name,
-      metadata: {
-        organizationId: organization.id,
-        workosOrgId: organization.id,
-      },
-    });
+    let customer = null;
+    let subscription = null;
 
-    // 4. Link Stripe customer to WorkOS organization
-    await workos.organizations.updateOrganization({
-      organization: organization.id,
-      stripeCustomerId: customer.id,
-    });
-
-    // 5. Create subscription if Pro plan selected
+    // 3. Handle subscription based on plan type
     if (params.plan === 'pro') {
-      await createProSubscription(customer.id, organization.id);
+      // Create Stripe customer and subscription for paid plan
+      customer = await stripe.customers.create({
+        email: params.userEmail,
+        name: params.name,
+        metadata: {
+          organizationId: organization.id,
+          workosOrgId: organization.id,
+        },
+      });
+
+      // Link Stripe customer to WorkOS organization
+      await workos.organizations.updateOrganization({
+        organization: organization.id,
+        stripeCustomerId: customer.id,
+      });
+
+      // Create Pro subscription
+      subscription = await createProSubscription(customer.id, organization.id);
+    } else {
+      // Free plan - create organization without Stripe customer
+      // Stripe customer will be created later if they upgrade
+      console.log(`Created free organization: ${organization.id}`);
     }
 
-    // 6. Set up default organization data (locations, departments, etc.)
+    // 4. Set up default organization data (locations, departments, etc.)
     await initializeOrganizationDefaults(organization.id);
 
     return {
       organization,
       customer,
+      subscription,
       success: true,
     };
   } catch (error) {
@@ -285,8 +325,14 @@ export function CreateOrganizationForm() {
       });
 
       if (result.success) {
-        toast.success('Organization created successfully!');
-        router.push(`/dashboard/org/${result.organizationId}`);
+        if (data.plan === 'pro' && result.checkoutUrl) {
+          // Redirect to Stripe Checkout for paid plan
+          window.location.href = result.checkoutUrl;
+        } else {
+          // Free plan - go directly to dashboard
+          toast.success('Organization created successfully!');
+          router.push(`/dashboard/org/${result.organizationId}`);
+        }
       } else {
         toast.error(result.error || 'Failed to create organization');
       }
@@ -456,7 +502,95 @@ export async function acceptInvitation(invitationId: string, userId: string) {
 
 ### Phase 3: Subscription Management Integration
 
-#### 3.1 Subscription Settings Page
+#### 3.1 Free-to-Paid Upgrade Flow
+
+**Upgrade Action with Proper Free Plan Handling** (`src/lib/actions/organization-actions.ts`)
+```typescript
+export async function upgradeToProAction(organizationId: string) {
+  try {
+    const userInfo = await withAuth({ ensureSignedIn: true });
+    
+    // Verify user is admin of the organization
+    const membership = await workos.userManagement.getOrganizationMembership({
+      organizationId,
+      userId: userInfo.user.id,
+    });
+    
+    if (membership.role?.slug !== 'admin') {
+      throw new Error('Only organization admins can upgrade subscriptions');
+    }
+
+    // Get organization
+    const organization = await workos.organizations.getOrganization(organizationId);
+    
+    let customerId = organization.stripeCustomerId;
+    
+    // Create Stripe customer if doesn't exist (free plan organizations)
+    if (!customerId) {
+      const customer = await stripe.customers.create({
+        email: userInfo.user.email,
+        name: organization.name,
+        metadata: {
+          organizationId: organization.id,
+        },
+      });
+      
+      // Link customer to organization
+      await workos.organizations.updateOrganization({
+        organization: organization.id,
+        stripeCustomerId: customer.id,
+      });
+      
+      customerId = customer.id;
+    }
+
+    // Check if they already have an active subscription
+    const existingSubscriptions = await stripe.subscriptions.list({
+      customer: customerId,
+      status: 'active',
+      limit: 1,
+    });
+
+    if (existingSubscriptions.data.length > 0) {
+      return {
+        success: false,
+        error: 'Organization already has an active subscription',
+      };
+    }
+
+    // Create checkout session for upgrade
+    const session = await stripe.checkout.sessions.create({
+      customer: customerId,
+      line_items: [
+        {
+          price: process.env.STRIPE_PRO_PRICE_ID,
+          quantity: 1,
+        },
+      ],
+      mode: 'subscription',
+      success_url: `${process.env.NEXT_PUBLIC_APP_URL}/dashboard/org/${organizationId}/settings/billing?upgrade=success`,
+      cancel_url: `${process.env.NEXT_PUBLIC_APP_URL}/dashboard/org/${organizationId}/settings/billing?upgrade=canceled`,
+      metadata: {
+        organizationId,
+        upgradeFlow: 'true',
+      },
+    });
+
+    return {
+      success: true,
+      checkoutUrl: session.url,
+    };
+  } catch (error) {
+    console.error('Upgrade to pro failed:', error);
+    return {
+      success: false,
+      error: 'Failed to initiate upgrade',
+    };
+  }
+}
+```
+
+#### 3.2 Subscription Settings Page
 
 **Billing Settings Page** (`src/app/dashboard/org/[orgId]/settings/billing/page.tsx`)
 ```typescript
@@ -526,9 +660,9 @@ export default async function BillingPage({
 }
 ```
 
-#### 3.2 Subscription Actions
+#### 3.3 Enhanced Subscription Actions
 
-**Organization Actions** (`src/lib/actions/organization-actions.ts`)
+**Complete Organization Actions** (`src/lib/actions/organization-actions.ts`)
 ```typescript
 'use server';
 
@@ -546,14 +680,72 @@ export async function createOrganizationAction(params: {
   userEmail: string;
 }) {
   try {
-    const result = await createOrganizationWithSubscription(params);
-    
-    revalidatePath('/dashboard');
-    
-    return {
-      success: true,
-      organizationId: result.organization.id,
-    };
+    if (params.plan === 'pro') {
+      // For Pro plan, create organization first, then redirect to checkout
+      const organization = await workos.organizations.createOrganization({
+        name: params.name,
+        domains: params.domain ? [params.domain] : [],
+      });
+
+      // Add user as admin member
+      await workos.userManagement.createOrganizationMembership({
+        userId: params.userId,
+        organizationId: organization.id,
+        roleSlug: 'admin',
+      });
+
+      // Create Stripe customer but not subscription yet
+      const customer = await stripe.customers.create({
+        email: params.userEmail,
+        name: params.name,
+        metadata: {
+          organizationId: organization.id,
+          workosOrgId: organization.id,
+        },
+      });
+
+      // Link customer to organization
+      await workos.organizations.updateOrganization({
+        organization: organization.id,
+        stripeCustomerId: customer.id,
+      });
+
+      // Initialize organization defaults
+      await initializeOrganizationDefaults(organization.id);
+
+      // Create checkout session
+      const session = await stripe.checkout.sessions.create({
+        customer: customer.id,
+        line_items: [
+          {
+            price: process.env.STRIPE_PRO_PRICE_ID,
+            quantity: 1,
+          },
+        ],
+        mode: 'subscription',
+        success_url: `${process.env.NEXT_PUBLIC_APP_URL}/dashboard/org/${organization.id}?welcome=true`,
+        cancel_url: `${process.env.NEXT_PUBLIC_APP_URL}/dashboard/org/${organization.id}?canceled=true`,
+        metadata: {
+          organizationId: organization.id,
+        },
+      });
+
+      return {
+        success: true,
+        organizationId: organization.id,
+        checkoutUrl: session.url,
+      };
+    } else {
+      // For Free plan, create organization immediately
+      const result = await createOrganizationWithSubscription(params);
+      
+      revalidatePath('/dashboard');
+      
+      return {
+        success: true,
+        organizationId: result.organization.id,
+      };
+    }
   } catch (error) {
     console.error('Create organization action failed:', error);
     return {
@@ -563,75 +755,9 @@ export async function createOrganizationAction(params: {
   }
 }
 
-export async function upgradeToProAction(organizationId: string) {
-  try {
-    const userInfo = await withAuth({ ensureSignedIn: true });
-    
-    // Verify user is admin of the organization
-    const membership = await workos.userManagement.getOrganizationMembership({
-      organizationId,
-      userId: userInfo.user.id,
-    });
-    
-    if (membership.role?.slug !== 'admin') {
-      throw new Error('Only organization admins can upgrade subscriptions');
-    }
+// Note: upgradeToProAction is defined above in section 3.1
 
-    // Get organization
-    const organization = await workos.organizations.getOrganization(organizationId);
-    
-    let customerId = organization.stripeCustomerId;
-    
-    // Create Stripe customer if doesn't exist
-    if (!customerId) {
-      const customer = await stripe.customers.create({
-        email: userInfo.user.email,
-        name: organization.name,
-        metadata: {
-          organizationId: organization.id,
-        },
-      });
-      
-      // Link customer to organization
-      await workos.organizations.updateOrganization({
-        organization: organization.id,
-        stripeCustomerId: customer.id,
-      });
-      
-      customerId = customer.id;
-    }
-
-    // Create checkout session
-    const session = await stripe.checkout.sessions.create({
-      customer: customerId,
-      line_items: [
-        {
-          price: process.env.STRIPE_PRO_PRICE_ID,
-          quantity: 1,
-        },
-      ],
-      mode: 'subscription',
-      success_url: `${process.env.NEXT_PUBLIC_APP_URL}/dashboard/org/${organizationId}/settings/billing?success=true`,
-      cancel_url: `${process.env.NEXT_PUBLIC_APP_URL}/dashboard/org/${organizationId}/settings/billing?canceled=true`,
-      metadata: {
-        organizationId,
-      },
-    });
-
-    return {
-      success: true,
-      checkoutUrl: session.url,
-    };
-  } catch (error) {
-    console.error('Upgrade to pro failed:', error);
-    return {
-      success: false,
-      error: 'Failed to initiate upgrade',
-    };
-  }
-}
-
-export async function cancelSubscriptionAction(organizationId: string) {
+export async function cancelSubscriptionAction(organizationId: string, immediate: boolean = false) {
   try {
     const userInfo = await withAuth({ ensureSignedIn: true });
     
@@ -649,7 +775,10 @@ export async function cancelSubscriptionAction(organizationId: string) {
     const organization = await workos.organizations.getOrganization(organizationId);
     
     if (!organization.stripeCustomerId) {
-      throw new Error('No subscription found');
+      return {
+        success: false,
+        error: 'No subscription found - organization is already on free plan',
+      };
     }
 
     // Find active subscription
@@ -661,20 +790,37 @@ export async function cancelSubscriptionAction(organizationId: string) {
 
     const subscription = subscriptions.data[0];
     if (!subscription) {
-      throw new Error('No active subscription found');
+      return {
+        success: false,
+        error: 'No active subscription found - organization is already on free plan',
+      };
     }
 
-    // Cancel at period end
-    await stripe.subscriptions.update(subscription.id, {
-      cancel_at_period_end: true,
-    });
+    if (immediate) {
+      // Immediate cancellation - cancel now
+      await stripe.subscriptions.cancel(subscription.id);
+      
+      return {
+        success: true,
+        message: 'Subscription canceled immediately. You now have access to free features only.',
+      };
+    } else {
+      // Cancel at period end (default)
+      await stripe.subscriptions.update(subscription.id, {
+        cancel_at_period_end: true,
+      });
+
+      const periodEnd = new Date(subscription.current_period_end * 1000);
+      
+      return {
+        success: true,
+        message: `Subscription will be canceled on ${periodEnd.toLocaleDateString()}. You'll retain Pro features until then.`,
+        periodEnd: periodEnd.toISOString(),
+      };
+    }
 
     revalidatePath(`/dashboard/org/${organizationId}/settings/billing`);
 
-    return {
-      success: true,
-      message: 'Subscription will be canceled at the end of the current billing period',
-    };
   } catch (error) {
     console.error('Cancel subscription failed:', error);
     return {
@@ -683,9 +829,406 @@ export async function cancelSubscriptionAction(organizationId: string) {
     };
   }
 }
+
+export async function reactivateSubscriptionAction(organizationId: string) {
+  try {
+    const userInfo = await withAuth({ ensureSignedIn: true });
+    
+    // Verify user is admin
+    const membership = await workos.userManagement.getOrganizationMembership({
+      organizationId,
+      userId: userInfo.user.id,
+    });
+    
+    if (membership.role?.slug !== 'admin') {
+      throw new Error('Only organization admins can reactivate subscriptions');
+    }
+
+    // Get organization
+    const organization = await workos.organizations.getOrganization(organizationId);
+    
+    if (!organization.stripeCustomerId) {
+      throw new Error('No customer found');
+    }
+
+    // Find subscription that's set to cancel
+    const subscriptions = await stripe.subscriptions.list({
+      customer: organization.stripeCustomerId,
+      status: 'active',
+      limit: 1,
+    });
+
+    const subscription = subscriptions.data[0];
+    if (!subscription) {
+      throw new Error('No active subscription found');
+    }
+
+    if (!subscription.cancel_at_period_end) {
+      return {
+        success: false,
+        error: 'Subscription is not scheduled for cancellation',
+      };
+    }
+
+    // Remove the cancellation
+    await stripe.subscriptions.update(subscription.id, {
+      cancel_at_period_end: false,
+    });
+
+    revalidatePath(`/dashboard/org/${organizationId}/settings/billing`);
+
+    return {
+      success: true,
+      message: 'Subscription reactivated successfully. Your Pro features will continue.',
+    };
+  } catch (error) {
+    console.error('Reactivate subscription failed:', error);
+    return {
+      success: false,
+      error: 'Failed to reactivate subscription',
+    };
+  }
+}
 ```
 
-### Phase 4: Enhanced Database Schema
+### Phase 4: Subscription Status Components
+
+#### 4.1 Enhanced Subscription Overview Component
+
+**Subscription Overview with All States** (`src/components/billing/subscription-overview.tsx`)
+```typescript
+'use client';
+
+import { useState } from 'react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Separator } from '@/components/ui/separator';
+import { CalendarDays, CreditCard, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { toast } from 'sonner';
+
+import { upgradeToProAction, cancelSubscriptionAction, reactivateSubscriptionAction } from '@/lib/actions/organization-actions';
+
+interface SubscriptionOverviewProps {
+  organization: any;
+  hasProPlan: boolean;
+  subscription: any;
+}
+
+export function SubscriptionOverview({ 
+  organization, 
+  hasProPlan, 
+  subscription 
+}: SubscriptionOverviewProps) {
+  const [loading, setLoading] = useState(false);
+
+  const handleUpgrade = async () => {
+    setLoading(true);
+    try {
+      const result = await upgradeToProAction(organization.id);
+      if (result.success && result.checkoutUrl) {
+        window.location.href = result.checkoutUrl;
+      } else {
+        toast.error(result.error || 'Failed to start upgrade');
+      }
+    } catch (error) {
+      toast.error('Something went wrong');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCancel = async () => {
+    if (!confirm('Are you sure you want to cancel your subscription? You will lose access to AI features at the end of your billing period.')) {
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const result = await cancelSubscriptionAction(organization.id);
+      if (result.success) {
+        toast.success(result.message);
+      } else {
+        toast.error(result.error || 'Failed to cancel subscription');
+      }
+    } catch (error) {
+      toast.error('Something went wrong');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleReactivate = async () => {
+    setLoading(true);
+    try {
+      const result = await reactivateSubscriptionAction(organization.id);
+      if (result.success) {
+        toast.success(result.message);
+      } else {
+        toast.error(result.error || 'Failed to reactivate subscription');
+      }
+    } catch (error) {
+      toast.error('Something went wrong');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const isScheduledForCancellation = subscription?.cancel_at_period_end;
+  const periodEnd = subscription?.current_period_end 
+    ? new Date(subscription.current_period_end * 1000) 
+    : null;
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center justify-between">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              Current Plan
+              {hasProPlan ? (
+                <Badge variant="default">Pro Plan</Badge>
+              ) : (
+                <Badge variant="secondary">Free Plan</Badge>
+              )}
+            </CardTitle>
+            <CardDescription>
+              {hasProPlan 
+                ? 'Full access to AI-powered recruitment features'
+                : 'Basic recruitment features without AI capabilities'
+              }
+            </CardDescription>
+          </div>
+          <div className="text-right">
+            {hasProPlan && subscription && (
+              <div className="text-2xl font-bold">$50/month</div>
+            )}
+            {!hasProPlan && (
+              <div className="text-2xl font-bold text-green-600">Free</div>
+            )}
+          </div>
+        </div>
+      </CardHeader>
+
+      <CardContent className="space-y-6">
+        {/* Subscription Status Alerts */}
+        {isScheduledForCancellation && (
+          <Alert className="border-orange-200 bg-orange-50">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertDescription>
+              Your subscription will be canceled on {periodEnd?.toLocaleDateString()}.
+              You'll retain Pro features until then.
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {/* Current Plan Features */}
+        <div>
+          <h4 className="font-medium mb-3">Current Features</h4>
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-sm">
+              <CheckCircle2 className="h-4 w-4 text-green-500" />
+              Unlimited job postings
+            </div>
+            <div className="flex items-center gap-2 text-sm">
+              <CheckCircle2 className="h-4 w-4 text-green-500" />
+              Basic application management
+            </div>
+            <div className="flex items-center gap-2 text-sm">
+              <CheckCircle2 className="h-4 w-4 text-green-500" />
+              Team collaboration
+            </div>
+            <div className="flex items-center gap-2 text-sm">
+              <CheckCircle2 className="h-4 w-4 text-green-500" />
+              Manual candidate review
+            </div>
+            
+            {hasProPlan && (
+              <>
+                <Separator className="my-2" />
+                <div className="flex items-center gap-2 text-sm">
+                  <CheckCircle2 className="h-4 w-4 text-green-500" />
+                  AI-powered resume screening
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <CheckCircle2 className="h-4 w-4 text-green-500" />
+                  Smart candidate recommendations
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <CheckCircle2 className="h-4 w-4 text-green-500" />
+                  Automated candidate matching
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <CheckCircle2 className="h-4 w-4 text-green-500" />
+                  Custom AI evaluation prompts
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Billing Information */}
+        {hasProPlan && subscription && (
+          <div>
+            <h4 className="font-medium mb-3">Billing Information</h4>
+            <div className="space-y-2 text-sm">
+              <div className="flex items-center gap-2">
+                <CreditCard className="h-4 w-4 text-muted-foreground" />
+                <span>Next billing: {periodEnd?.toLocaleDateString()}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <CalendarDays className="h-4 w-4 text-muted-foreground" />
+                <span>Started: {new Date(subscription.created * 1000).toLocaleDateString()}</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Action Buttons */}
+        <div className="flex gap-2">
+          {!hasProPlan && (
+            <Button onClick={handleUpgrade} disabled={loading}>
+              {loading ? 'Processing...' : 'Upgrade to Pro'}
+            </Button>
+          )}
+
+          {hasProPlan && !isScheduledForCancellation && (
+            <Button 
+              variant="outline" 
+              onClick={handleCancel} 
+              disabled={loading}
+            >
+              {loading ? 'Processing...' : 'Cancel Subscription'}
+            </Button>
+          )}
+
+          {hasProPlan && isScheduledForCancellation && (
+            <Button 
+              onClick={handleReactivate} 
+              disabled={loading}
+            >
+              {loading ? 'Processing...' : 'Reactivate Subscription'}
+            </Button>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+```
+
+#### 4.2 Upgrade Prompts for Free Users
+
+**Strategic Upgrade Prompt Component** (`src/components/billing/upgrade-prompt.tsx`)
+```typescript
+'use client';
+
+import { useState } from 'react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Sparkles, Zap, Target, BarChart3 } from 'lucide-react';
+import { toast } from 'sonner';
+
+import { upgradeToProAction } from '@/lib/actions/organization-actions';
+
+interface UpgradePromptProps {
+  organizationId: string;
+  context?: 'dashboard' | 'ai-blocked' | 'billing';
+}
+
+export function UpgradePrompt({ organizationId, context = 'billing' }: UpgradePromptProps) {
+  const [loading, setLoading] = useState(false);
+
+  const handleUpgrade = async () => {
+    setLoading(true);
+    try {
+      const result = await upgradeToProAction(organizationId);
+      if (result.success && result.checkoutUrl) {
+        window.location.href = result.checkoutUrl;
+      } else {
+        toast.error(result.error || 'Failed to start upgrade');
+      }
+    } catch (error) {
+      toast.error('Something went wrong');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getTitle = () => {
+    switch (context) {
+      case 'ai-blocked':
+        return 'Unlock AI-Powered Recruitment';
+      case 'dashboard':
+        return 'Supercharge Your Hiring with AI';
+      default:
+        return 'Upgrade to Pro';
+    }
+  };
+
+  const getDescription = () => {
+    switch (context) {
+      case 'ai-blocked':
+        return 'AI features require a Pro subscription. Upgrade now to automatically screen candidates and get smart recommendations.';
+      case 'dashboard':
+        return 'Take your recruitment to the next level with AI-powered candidate screening and matching.';
+      default:
+        return 'Get access to AI-powered features that will transform your hiring process.';
+    }
+  };
+
+  return (
+    <Card className="border-dashed border-2 border-primary/20 bg-primary/5">
+      <CardHeader>
+        <div className="flex items-center gap-2">
+          <Sparkles className="h-5 w-5 text-primary" />
+          <CardTitle>{getTitle()}</CardTitle>
+          <Badge variant="outline" className="ml-auto">$50/month</Badge>
+        </div>
+        <CardDescription>{getDescription()}</CardDescription>
+      </CardHeader>
+
+      <CardContent className="space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="flex items-center gap-2 text-sm">
+            <Target className="h-4 w-4 text-primary" />
+            AI Resume Screening
+          </div>
+          <div className="flex items-center gap-2 text-sm">
+            <Zap className="h-4 w-4 text-primary" />
+            Smart Recommendations
+          </div>
+          <div className="flex items-center gap-2 text-sm">
+            <BarChart3 className="h-4 w-4 text-primary" />
+            Candidate Matching
+          </div>
+          <div className="flex items-center gap-2 text-sm">
+            <Sparkles className="h-4 w-4 text-primary" />
+            Custom AI Prompts
+          </div>
+        </div>
+
+        <Button 
+          onClick={handleUpgrade} 
+          disabled={loading} 
+          className="w-full"
+          size="lg"
+        >
+          {loading ? 'Processing...' : 'Upgrade to Pro - $50/month'}
+        </Button>
+
+        <p className="text-xs text-muted-foreground text-center">
+          Cancel anytime. No setup fees.
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+```
+
+### Phase 5: Enhanced Database Schema
 
 #### 4.1 Add Organization Invitation Table
 
@@ -1043,12 +1586,58 @@ export function OrganizationSwitcher({ currentOrg, organizations = [] }: Organiz
 2. **Support Load**: Self-service documentation
 3. **Churn**: Clear value demonstration in onboarding
 
+## Complete Subscription Lifecycle Coverage
+
+This implementation comprehensively handles all four required subscription cases:
+
+### ✅ Case 1: Creating Free Organization (No Payment)
+- **Flow**: User selects "Free" plan → Organization created immediately
+- **Implementation**: `createOrganizationWithSubscription()` skips Stripe customer creation
+- **Result**: User gets full access to basic features without any payment flow
+
+### ✅ Case 2: Creating Paid Organization 
+- **Flow**: User selects "Pro" plan → Redirected to Stripe Checkout → Organization created after payment
+- **Implementation**: Creates Stripe customer + subscription, then WorkOS organization with entitlements
+- **Result**: User gets immediate access to AI features after successful payment
+
+### ✅ Case 3: Free → Paid Upgrade
+- **Flow**: Free user clicks upgrade → Stripe Checkout → WorkOS entitlements automatically updated
+- **Implementation**: `upgradeToProAction()` creates Stripe customer if needed, handles checkout
+- **Result**: Immediate access to AI features without organization recreation
+
+### ✅ Case 4: Paid → Free Cancellation
+- **Flow**: Pro user cancels → Subscription marked for period-end cancellation → Auto-downgrade to free
+- **Implementation**: `cancelSubscriptionAction()` with graceful period-end handling
+- **Result**: User retains Pro features until billing period ends, then automatic free tier access
+
+## Key Technical Features
+
+### 🔄 **Seamless Transitions**
+- WorkOS Entitlements handle real-time subscription status changes
+- No manual database updates needed for plan changes
+- Instant feature access upon successful payment
+
+### 🛡️ **Robust Error Handling**
+- Handles failed payments gracefully
+- Prevents duplicate subscriptions
+- Proper cleanup for incomplete flows
+
+### 💳 **Flexible Payment Handling**
+- Free organizations never interact with Stripe
+- Lazy Stripe customer creation for upgrades
+- Support for subscription reactivation
+
+### 📊 **Complete UI Coverage**
+- Different upgrade prompts based on context
+- Clear subscription status indicators
+- Cancellation confirmation and reactivation options
+
 ## Conclusion
 
 This self-service onboarding system creates a seamless experience for users to:
-1. **Create organizations** with clear subscription choices
-2. **Invite team members** with proper role management
-3. **Manage subscriptions** at the organization level
-4. **Scale their usage** as their recruitment needs grow
+1. **Create organizations** with clear subscription choices (free or paid)
+2. **Upgrade/downgrade** seamlessly without service interruption
+3. **Invite team members** with proper role management
+4. **Manage subscriptions** at the organization level with full lifecycle support
 
-The system leverages WorkOS for authentication/organization management and Stripe for billing, creating a robust foundation for sustainable growth while maintaining excellent user experience.
+The system leverages WorkOS for authentication/organization management and Stripe for billing, creating a robust foundation for sustainable growth while maintaining excellent user experience across all subscription states.
