@@ -55,83 +55,69 @@ Based on analysis of the Marco codebase, this document outlines a comprehensive 
 
 ## Implementation Plan
 
-### Phase 1: Database Schema Updates
+### Phase 1: WorkOS Entitlements Setup (RECOMMENDED)
 
-#### 1.1 Add Subscription Management
-Create new tables in the organization schema:
+#### 1.1 Enable WorkOS Entitlements
+WorkOS now offers Stripe Entitlements that eliminate the need for manual subscription storage:
 
+```typescript
+// Enable in WorkOS Dashboard and link Stripe customer to organization
+await workos.organizations.updateOrganization({
+  organization: organization.id,
+  stripeCustomerId: customer.id,
+});
+```
+
+#### 1.2 Simple AI Access Control Service (`src/lib/services/ai-access-service.ts`)
+```typescript
+import { getUser } from '@workos-inc/authkit-nextjs';
+
+export async function hasAIAccess(): Promise<boolean> {
+  const { user } = await getUser();
+  return user?.entitlements?.includes('ai-features') || false;
+}
+
+export async function checkAIAccessForOrg(organizationId: string): Promise<boolean> {
+  const { user } = await getUser();
+  return user?.organizationId === organizationId && 
+         user?.entitlements?.includes('ai-features') || false;
+}
+
+// No database queries needed - entitlements are in JWT tokens!
+```
+
+### Alternative: Manual Database Approach (if not using WorkOS Entitlements)
+
+If you prefer manual management, here's the database schema approach:
+
+#### Database Schema Updates
 ```sql
--- Organization subscriptions table
+-- Organization subscriptions table (only if not using WorkOS Entitlements)
 CREATE TABLE organization_subscriptions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   organization_id TEXT NOT NULL, -- WorkOS organization ID
   plan_type TEXT NOT NULL DEFAULT 'free', -- 'free' or 'pro'
   stripe_customer_id TEXT,
   stripe_subscription_id TEXT,
-  subscription_status TEXT DEFAULT 'active', -- 'active', 'canceled', 'past_due'
+  subscription_status TEXT DEFAULT 'active',
   current_period_start TIMESTAMP,
   current_period_end TIMESTAMP,
   created_at TIMESTAMP DEFAULT NOW(),
   updated_at TIMESTAMP DEFAULT NOW()
 );
-
--- Usage tracking for free plan limits
-CREATE TABLE organization_usage (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id TEXT NOT NULL,
-  period_start TIMESTAMP NOT NULL,
-  period_end TIMESTAMP NOT NULL,
-  ai_recommendations_used INTEGER DEFAULT 0,
-  ai_recommendations_limit INTEGER DEFAULT 0, -- 0 for free plan
-  created_at TIMESTAMP DEFAULT NOW(),
-  updated_at TIMESTAMP DEFAULT NOW()
-);
 ```
 
-#### 1.2 Add Plan Type Enum
-```sql
-CREATE TYPE subscription_plan AS ENUM ('free', 'pro');
-```
+### Phase 2: AI Feature Access Control
 
-### Phase 2: Subscription Service Implementation
-
-#### 2.1 Create Subscription Service (`src/lib/services/subscription-service.ts`)
-```typescript
-export interface OrganizationSubscription {
-  id: string;
-  organizationId: string;
-  planType: 'free' | 'pro';
-  stripeCustomerId?: string;
-  stripeSubscriptionId?: string;
-  subscriptionStatus: 'active' | 'canceled' | 'past_due';
-  currentPeriodStart?: Date;
-  currentPeriodEnd?: Date;
-}
-
-export async function getOrganizationSubscription(organizationId: string);
-export async function createStripeCustomer(organizationId: string, email: string);
-export async function createSubscription(organizationId: string, priceId: string);
-export async function cancelSubscription(organizationId: string);
-export async function updateSubscriptionStatus(stripeSubscriptionId: string, status: string);
-```
-
-#### 2.2 AI Access Control Service (`src/lib/services/ai-access-service.ts`)
-```typescript
-export async function hasAIAccess(organizationId: string): Promise<boolean>;
-export async function canUseAIRecommendations(organizationId: string): Promise<boolean>;
-export async function incrementAIUsage(organizationId: string): Promise<void>;
-export async function getAIUsageStats(organizationId: string): Promise<UsageStats>;
-```
-
-### Phase 3: AI Feature Access Control
-
-#### 3.1 Modify AI Service (`src/lib/services/ai-service.ts`)
+#### 2.1 Modify AI Service (`src/lib/services/ai-service.ts`)
 Add access control checks before AI operations:
 
 ```typescript
-export async function parseResume(resumeUrl: string, organizationId: string) {
-  // Check AI access
-  const hasAccess = await hasAIAccess(organizationId);
+import { hasAIAccess } from './ai-access-service';
+
+export async function parseResume(resumeUrl: string) {
+  // Check AI access using WorkOS entitlements
+  const hasAccess = await hasAIAccess();
   if (!hasAccess) {
     throw new Error('AI features require Pro plan subscription');
   }
@@ -139,9 +125,9 @@ export async function parseResume(resumeUrl: string, organizationId: string) {
   // Existing implementation...
 }
 
-export async function evaluateApplication(params: EvaluationParams & { organizationId: string }) {
-  // Check AI access
-  const hasAccess = await hasAIAccess(organizationId);
+export async function evaluateApplication(params: EvaluationParams) {
+  // Check AI access using WorkOS entitlements  
+  const hasAccess = await hasAIAccess();
   if (!hasAccess) {
     throw new Error('AI features require Pro plan subscription');
   }
@@ -150,42 +136,45 @@ export async function evaluateApplication(params: EvaluationParams & { organizat
 }
 ```
 
-#### 3.2 Update Application Actions (`src/lib/actions/application-actions.ts`)
+#### 2.2 Update Application Actions (`src/lib/actions/application-actions.ts`)
 Modify the AI recommendation trigger logic:
 
 ```typescript
+import { hasAIAccess } from '@/lib/services/ai-access-service';
+
 // In submitApplication function
 if (firstStage?.aiRecommendationAutorun && firstStageId) {
-  // Check if organization has AI access
-  const hasAccess = await hasAIAccess(job.organizationId);
+  // Check if user has AI access via WorkOS entitlements
+  const hasAccess = await hasAIAccess();
   
   if (hasAccess) {
     // Existing AI processing code...
   } else {
     // Skip AI processing for free plan
-    console.log(`Skipping AI processing for free plan organization: ${job.organizationId}`);
+    console.log(`Skipping AI processing for free plan`);
   }
 }
 ```
 
-### Phase 4: UI/UX Updates
+### Phase 3: UI/UX Updates
 
-#### 4.1 AI Feature Gating in Components
+#### 3.1 AI Feature Gating in Components
 Update `src/components/ai-recommendation-display.tsx`:
 
 ```typescript
+import { hasAIAccess } from '@/lib/services/ai-access-service';
+
 export default function AIRecommendationDisplay({ 
   application, 
-  organizationId,
   // ... other props 
 }) {
-  const [hasAIAccess, setHasAIAccess] = useState(false);
+  const [hasAccess, setHasAccess] = useState(false);
   
   useEffect(() => {
-    checkAIAccess(organizationId).then(setHasAIAccess);
-  }, [organizationId]);
+    hasAIAccess().then(setHasAccess);
+  }, []);
   
-  if (!hasAIAccess) {
+  if (!hasAccess) {
     return <AIUpgradePrompt />;
   }
   
@@ -193,31 +182,39 @@ export default function AIRecommendationDisplay({
 }
 ```
 
-#### 4.2 Job Stage Configurator Updates
+#### 3.2 Job Stage Configurator Updates
 Update `src/components/job-stage-configurator.tsx`:
 
 ```typescript
+import { hasAIAccess } from '@/lib/services/ai-access-service';
+
+// Add state for AI access
+const [canUseAI, setCanUseAI] = useState(false);
+
+useEffect(() => {
+  hasAIAccess().then(setCanUseAI);
+}, []);
+
 // Disable AI options for free plan users
 <div className="space-y-2">
   <Label htmlFor={`ai-autorun-${index}`} className="text-sm">
-    AI Recommendation Autorun {!hasAIAccess && <Badge variant="outline">Pro</Badge>}
+    AI Recommendation Autorun {!canUseAI && <Badge variant="outline">Pro</Badge>}
   </Label>
   <Switch
     id={`ai-autorun-${index}`}
     checked={stage.aiRecommendationAutorun}
-    disabled={!hasAIAccess}
+    disabled={!canUseAI}
     onCheckedChange={(checked) => updateStage(index, 'aiRecommendationAutorun', checked)}
   />
 </div>
 ```
 
-#### 4.3 Create Upgrade Components
+#### 3.3 Create Upgrade Components
 New components needed:
 - `src/components/upgrade-prompt.tsx` - Pro plan CTA
 - `src/components/subscription-settings.tsx` - Manage subscription
-- `src/components/usage-dashboard.tsx` - Show AI usage stats
 
-### Phase 5: Stripe Integration
+### Phase 4: Stripe Integration
 
 #### 5.1 Stripe Configuration
 Add environment variables:
