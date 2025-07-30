@@ -41,7 +41,7 @@ import { toast } from "sonner";
 import JobStageConfigurator from "@/components/job-stage-configurator";
 import { Organization } from "@workos-inc/node";
 import { OrganizationDepartment, OrganizationLocation } from "@/lib/db/schema";
-import { createJob, createJobWithCustomStages } from "@/lib/actions/job-actions";
+import { createJobWithCustomStages } from "@/lib/actions/job-actions";
 
 const jobTypes = [
     "Full time",
@@ -112,10 +112,8 @@ export default function NewJobClient({
                 publishedAt: values.publishImmediately ? new Date() : null,
             };
 
-            let result;
-
             // Since we now require at least 1 stage, always use custom stages
-            result = await createJobWithCustomStages(jobData, values.stages);
+            const result = await createJobWithCustomStages(jobData, values.stages);
 
             if (result.success && result.job) {
                 toast.success("Job Created", {
