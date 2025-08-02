@@ -34,21 +34,25 @@ export default function OrganizationOnboarding({ user }: OrganizationOnboardingP
         setIsCreating(true);
 
         try {
-            // TODO: Integrate with Stripe for payment processing based on formData.plan
             console.log(`Creating organization "${formData.name}" with slug "${formData.slug}" on ${formData.plan} plan`);
-            const result = await createOrganization(formData.name, formData.slug);
+            const result = await createOrganization(formData.name, formData.slug, formData.plan);
 
             if (result.success && result.organization) {
                 toast.success("Organization Created", {
-                    description: "Your organization has been created successfully.",
+                    description: "Redirecting to complete your subscription...",
                 });
 
                 // Reset form and close
                 setFormData({ name: "", slug: "", plan: "basic" });
                 setShowCreateForm(false);
 
-                // Redirect to the new organization's dashboard
-                router.push(`/dashboard/org/${result.organization.id}`);
+                // Redirect to Stripe checkout for subscription
+                if (result.checkoutUrl) {
+                    window.location.href = result.checkoutUrl;
+                } else {
+                    // Fallback: redirect to dashboard if no checkout URL
+                    router.push(`/dashboard/org/${result.organization.id}`);
+                }
             } else {
                 toast.error("Error", {
                     description: result.error || "Failed to create organization.",
@@ -205,8 +209,7 @@ export default function OrganizationOnboarding({ user }: OrganizationOnboardingP
                                                     </div>
                                                 </div>
                                                 <ul className="text-sm text-muted-foreground space-y-1">
-                                                    <li>• Company job board</li>
-                                                    <li>• Application tracking</li>
+                                                    <li>• Job board & application tracking</li>
                                                 </ul>
                                             </CardContent>
                                         </Card>
@@ -228,8 +231,7 @@ export default function OrganizationOnboarding({ user }: OrganizationOnboardingP
                                                     </div>
                                                 </div>
                                                 <ul className="text-sm text-muted-foreground space-y-1">
-                                                    <li>• Everything in Basic</li>
-                                                    <li>• AI resume parsing</li>
+                                                    <li>• Everything in Basic + AI features</li>
                                                 </ul>
                                             </CardContent>
                                         </Card>

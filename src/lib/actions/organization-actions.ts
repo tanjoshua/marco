@@ -7,6 +7,7 @@ import { eq, and } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { workos } from '@/lib/workos'
 import { withAuth } from '@workos-inc/authkit-nextjs'
+import { stripe, STRIPE_PRICE_IDS } from '@/lib/stripe'
 
 interface JobStage {
   name: string;
@@ -347,7 +348,7 @@ export async function removeStageTemplate(organizationId: string, templateId: st
 }
 
 // Organization Creation Action
-export async function createOrganization(name: string, slug: string) {
+export async function createOrganization(name: string, slug: string, plan: 'basic' | 'pro' = 'basic') {
   try {
     // Get the current user
     const userInfo = await withAuth({ ensureSignedIn: true })
@@ -407,6 +408,23 @@ export async function createOrganization(name: string, slug: string) {
       }
     }
 
+    // Create Stripe customer for billing
+    const stripeCustomer = await stripe.customers.create({
+      email: userInfo.user.email,
+      name: trimmedName,
+      metadata: {
+        organizationId: organization.id,
+        workosUserId: userInfo.user.id,
+        plan: plan,
+      },
+    })
+
+    // Link Stripe customer to WorkOS organization for entitlements integration
+    await workos.organizations.updateOrganization({
+      organization: organization.id,
+      stripeCustomerId: stripeCustomer.id,
+    })
+
     // Add the user as an organization member with admin role
     await workos.userManagement.createOrganizationMembership({
       userId: userInfo.user.id,
@@ -429,9 +447,40 @@ export async function createOrganization(name: string, slug: string) {
       isSystemDefault: true,
     })
 
+    // Create Stripe checkout session for the selected plan
+    const priceId = STRIPE_PRICE_IDS[plan]
+    const checkoutSession = await stripe.checkout.sessions.create({
+      customer: stripeCustomer.id,
+      payment_method_types: ['card'],
+      line_items: [
+        {
+          price: priceId,
+          quantity: 1,
+        },
+      ],
+      mode: 'subscription',
+      success_url: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/dashboard/org/${organization.id}?setup=success`,
+      cancel_url: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/dashboard/org/${organization.id}?setup=cancelled&plan=${plan}`,
+      metadata: {
+        organizationId: organization.id,
+        workosUserId: userInfo.user.id,
+        plan: plan,
+      },
+      subscription_data: {
+        trial_period_days: 14, // 2 weeks free trial
+        metadata: {
+          organizationId: organization.id,
+          workosUserId: userInfo.user.id,
+          plan: plan,
+        },
+      },
+    })
+
     return {
       success: true,
       organization: organization,
+      stripeCustomer: stripeCustomer,
+      checkoutUrl: checkoutSession.url,
       message: 'Organization created successfully'
     }
   } catch (error) {
@@ -439,6 +488,88 @@ export async function createOrganization(name: string, slug: string) {
     return {
       success: false,
       error: 'Internal server error'
+    }
+  }
+}
+
+// Create checkout session for existing organization (retry payment)
+export async function createCheckoutSession(organizationId: string, plan: 'basic' | 'pro') {
+  try {
+    const userInfo = await withAuth({ ensureSignedIn: true })
+    if (!userInfo || !userInfo.user) {
+      return {
+        success: false,
+        error: 'Authentication required'
+      }
+    }
+
+    // Get the organization to verify user has access and get Stripe customer ID
+    const organization = await workos.organizations.getOrganization(organizationId)
+    if (!organization) {
+      return {
+        success: false,
+        error: 'Organization not found'
+      }
+    }
+
+    // Verify user is a member of this organization
+    const memberships = await workos.userManagement.listOrganizationMemberships({
+      userId: userInfo.user.id,
+      organizationId: organizationId
+    })
+
+    if (!memberships.data.length) {
+      return {
+        success: false,
+        error: 'Access denied'
+      }
+    }
+
+    if (!organization.stripeCustomerId) {
+      return {
+        success: false,
+        error: 'Billing not set up for this organization'
+      }
+    }
+
+    // Create new checkout session
+    const priceId = STRIPE_PRICE_IDS[plan]
+    const checkoutSession = await stripe.checkout.sessions.create({
+      customer: organization.stripeCustomerId,
+      payment_method_types: ['card'],
+      line_items: [
+        {
+          price: priceId,
+          quantity: 1,
+        },
+      ],
+      mode: 'subscription',
+      success_url: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/dashboard/org/${organizationId}?setup=success`,
+      cancel_url: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/dashboard/org/${organizationId}?setup=cancelled&plan=${plan}`,
+      metadata: {
+        organizationId: organizationId,
+        workosUserId: userInfo.user.id,
+        plan: plan,
+      },
+      subscription_data: {
+        trial_period_days: 14, // 2 weeks free trial
+        metadata: {
+          organizationId: organizationId,
+          workosUserId: userInfo.user.id,
+          plan: plan,
+        },
+      },
+    })
+
+    return {
+      success: true,
+      checkoutUrl: checkoutSession.url
+    }
+  } catch (error) {
+    console.error('Create checkout session error:', error)
+    return {
+      success: false,
+      error: 'Failed to create checkout session'
     }
   }
 }
