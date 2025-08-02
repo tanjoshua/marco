@@ -5,6 +5,8 @@ import { organizationLocations, organizationDepartments } from '@/lib/db/schema'
 import { organizationStageTemplates } from '@/lib/db/schema/misc'
 import { eq, and } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
+import { workos } from '@/lib/workos'
+import { withAuth } from '@workos-inc/authkit-nextjs'
 
 interface JobStage {
   name: string;
@@ -337,6 +339,103 @@ export async function removeStageTemplate(organizationId: string, templateId: st
     }
   } catch (error) {
     console.error('Remove stage template error:', error)
+    return {
+      success: false,
+      error: 'Internal server error'
+    }
+  }
+}
+
+// Organization Creation Action
+export async function createOrganization(name: string, slug: string) {
+  try {
+    // Get the current user
+    const userInfo = await withAuth({ ensureSignedIn: true })
+    if (!userInfo || !userInfo.user) {
+      return {
+        success: false,
+        error: 'Authentication required'
+      }
+    }
+
+    // Validate inputs
+    if (!name?.trim()) {
+      return {
+        success: false,
+        error: 'Organization name is required'
+      }
+    }
+
+    if (!slug?.trim()) {
+      return {
+        success: false,
+        error: 'Organization slug is required'
+      }
+    }
+
+    const trimmedName = name.trim()
+    const trimmedSlug = slug.trim().toLowerCase().replace(/[^a-z0-9-]/g, '')
+
+    // Check if slug is already taken (since external_id must be unique)
+    try {
+      const existingOrg = await workos.organizations.getOrganizationByExternalId(trimmedSlug)
+      if (existingOrg) {
+        return {
+          success: false,
+          error: 'This job board URL is already taken. Please choose a different one.'
+        }
+      }
+    } catch (error) {
+      // Organization not found is expected - means slug is available
+      // Only re-throw if it's not a 404 error
+      if (error && typeof error === 'object' && 'status' in error && error.status !== 404) {
+        throw error
+      }
+    }
+
+    // Create organization in WorkOS with slug as external_id
+    const organization = await workos.organizations.createOrganization({
+      name: trimmedName,
+      externalId: trimmedSlug, // Use slug as external identifier
+      allowProfilesOutsideOrganization: false,
+    })
+
+    if (!organization) {
+      return {
+        success: false,
+        error: 'Failed to create organization'
+      }
+    }
+
+    // Add the user as an organization member with admin role
+    await workos.userManagement.createOrganizationMembership({
+      userId: userInfo.user.id,
+      organizationId: organization.id,
+      roleSlug: 'admin', // Assuming 'admin' role exists in WorkOS
+    })
+
+    // Create default stage template with simplified 3-stage process
+    const defaultStages = [
+      { name: 'Application Review', description: 'Initial review of application', order: 1 },
+      { name: 'Interview', description: 'Interview with hiring team', order: 2 },
+      { name: 'Offer', description: 'Offer extended to candidate', order: 3 }
+    ]
+
+    await db.insert(organizationStageTemplates).values({
+      organizationId: organization.id,
+      name: 'Default Hiring Process',
+      description: 'Standard hiring workflow for most positions',
+      stages: defaultStages,
+      isSystemDefault: true,
+    })
+
+    return {
+      success: true,
+      organization: organization,
+      message: 'Organization created successfully'
+    }
+  } catch (error) {
+    console.error('Create organization error:', error)
     return {
       success: false,
       error: 'Internal server error'

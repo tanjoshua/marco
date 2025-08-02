@@ -3,5 +3,5 @@
 import { signOut } from "@workos-inc/authkit-nextjs"
 
 export const logout = async () => {
-    await signOut();
+    await signOut({ returnTo: '/' });
 }

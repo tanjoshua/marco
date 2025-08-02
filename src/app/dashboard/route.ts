@@ -12,7 +12,7 @@ export async function GET() {
   const selectedOrg = orgs.data[0];
 
   if (!selectedOrg) {
-    throw new Error("No organization found for user");
+    redirect("/onboarding");
   }
 
 
