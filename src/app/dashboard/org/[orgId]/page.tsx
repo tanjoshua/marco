@@ -6,17 +6,22 @@ import CheckoutStatusHandler from "@/components/checkout-status-handler";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Building2, Users, Briefcase, FileText, Plus } from "lucide-react";
+import { Building2, BriefcaseBusiness, Globe, Plus } from "lucide-react";
 import Link from "next/link";
 import { getUserPlan, getStripeSubscriptionStatus } from "@/lib/stripe";
+import { getOrganizationLocations, getOrganizationDepartments } from "@/lib/services/organization-service";
+import { getOrganizationJobs } from "@/lib/services/job-service";
 
 export default async function OrganizationDashboard({ params }: { params: Promise<{ orgId: string }> }) {
     const { orgId } = await params;
 
     // Get organization and user info
-    const [organization, userInfo] = await Promise.all([
+    const [organization, userInfo, departments, locations, jobs] = await Promise.all([
         workos.organizations.getOrganization(orgId),
-        withAuth({ ensureSignedIn: true })
+        withAuth({ ensureSignedIn: true }),
+        getOrganizationDepartments(orgId),
+        getOrganizationLocations(orgId),
+        getOrganizationJobs(orgId)
     ]);
 
     if (!organization) {
@@ -34,13 +39,15 @@ export default async function OrganizationDashboard({ params }: { params: Promis
     const userPlan = getUserPlan(entitlements);
     const hasActiveSubscription = userPlan !== 'unpaid';
 
-    // Use Stripe data for trial status if available, otherwise fall back to entitlements
-    const isTrialActive = stripeStatus?.isTrialActive || false;
-    const trialEndsAt = stripeStatus?.trialEndsAt;
-
     // Payment status logic:
     const hasStripeCustomer = !!organization.stripeCustomerId;
-    const needsPayment = hasStripeCustomer && !hasActiveSubscription && !isTrialActive;
+    const needsPayment = hasStripeCustomer && !hasActiveSubscription;
+
+    // Organization setup completion checks
+    const hasLocations = locations.length > 0;
+    const hasDepartments = departments.length > 0;
+    const hasJobs = jobs.length > 0;
+    const isOrgSetupComplete = hasLocations && hasDepartments;
 
     return (
         <div className="space-y-6">
@@ -73,67 +80,58 @@ export default async function OrganizationDashboard({ params }: { params: Promis
                         <p><strong>Has Active Subscription:</strong> {hasActiveSubscription ? 'Yes' : 'No'}</p>
                         <p><strong>Has Stripe Customer:</strong> {hasStripeCustomer ? 'Yes' : 'No'}</p>
                         <p><strong>Stripe Status:</strong> {stripeStatus?.status || 'N/A'}</p>
-                        <p><strong>Is Trial Active:</strong> {isTrialActive ? 'Yes' : 'No'}</p>
-                        {trialEndsAt && <p><strong>Trial Ends:</strong> {trialEndsAt.toLocaleDateString()}</p>}
                         <p><strong>Needs Payment:</strong> {needsPayment ? 'Yes' : 'No'}</p>
                         <p><strong>Current Plan:</strong> {userPlan}</p>
+                        <hr className="my-2" />
+                        <p><strong>Departments:</strong> {departments.length}</p>
+                        <p><strong>Locations:</strong> {locations.length}</p>
+                        <p><strong>Jobs:</strong> {jobs.length}</p>
+                        <p><strong>Org Setup Complete:</strong> {isOrgSetupComplete ? 'Yes' : 'No'}</p>
                     </CardContent>
                 </Card>
             )}
 
-            {/* Billing Status - Show for trial active or payment needed */}
-            {(needsPayment || isTrialActive) && (
+            {/* Billing Status - Show when payment needed */}
+            {needsPayment && (
                 <BillingStatus
                     organizationId={orgId}
                     hasActiveSubscription={hasActiveSubscription}
-                    isTrialActive={isTrialActive}
-                    trialEndsAt={trialEndsAt || undefined}
                     currentPlan={userPlan === 'unpaid' ? 'basic' : userPlan}
                     showUpgradeOptions={true}
                 />
             )}
 
             {/* Quick Actions */}
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 md:grid-cols-3">
                 <Card className="hover:shadow-md transition-shadow">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">Post New Job</CardTitle>
-                        <Briefcase className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                        <p className="text-xs text-muted-foreground mb-3">
-                            Create and publish a new job opening
-                        </p>
-                        <Button asChild size="sm" className="w-full">
-                            <Link href={`/dashboard/org/${orgId}/jobs/new`}>
-                                <Plus className="h-4 w-4 mr-1" />
-                                Create Job
-                            </Link>
-                        </Button>
-                    </CardContent>
-                </Card>
-
-                <Card className="hover:shadow-md transition-shadow">
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">View Jobs</CardTitle>
-                        <FileText className="h-4 w-4 text-muted-foreground" />
+                        <CardTitle className="text-sm font-medium">Jobs</CardTitle>
+                        <BriefcaseBusiness className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
                         <p className="text-xs text-muted-foreground mb-3">
                             Manage all your job postings
                         </p>
-                        <Button asChild variant="outline" size="sm" className="w-full">
-                            <Link href={`/dashboard/org/${orgId}/jobs`}>
-                                View All Jobs
-                            </Link>
-                        </Button>
+                        <div className="space-y-2">
+                            <Button asChild size="sm" className="w-full">
+                                <Link href={`/dashboard/org/${orgId}/jobs/new`}>
+                                    <Plus className="h-4 w-4 mr-1" />
+                                    Create Job
+                                </Link>
+                            </Button>
+                            <Button asChild variant="outline" size="sm" className="w-full">
+                                <Link href={`/dashboard/org/${orgId}/jobs`}>
+                                    View All Jobs
+                                </Link>
+                            </Button>
+                        </div>
                     </CardContent>
                 </Card>
 
                 <Card className="hover:shadow-md transition-shadow">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">Team Settings</CardTitle>
-                        <Users className="h-4 w-4 text-muted-foreground" />
+                        <CardTitle className="text-sm font-medium">Organization</CardTitle>
+                        <Building2 className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
                         <p className="text-xs text-muted-foreground mb-3">
@@ -141,7 +139,7 @@ export default async function OrganizationDashboard({ params }: { params: Promis
                         </p>
                         <Button asChild variant="outline" size="sm" className="w-full">
                             <Link href={`/dashboard/org/${orgId}/settings`}>
-                                Settings
+                                Organization Settings
                             </Link>
                         </Button>
                     </CardContent>
@@ -150,7 +148,7 @@ export default async function OrganizationDashboard({ params }: { params: Promis
                 <Card className="hover:shadow-md transition-shadow">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">Job Board</CardTitle>
-                        <Building2 className="h-4 w-4 text-muted-foreground" />
+                        <Globe className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
                         <p className="text-xs text-muted-foreground mb-3">
@@ -165,41 +163,8 @@ export default async function OrganizationDashboard({ params }: { params: Promis
                 </Card>
             </div>
 
-            {/* Recent Activity Overview */}
-            <div className="grid gap-4 md:grid-cols-2">
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Recent Activity</CardTitle>
-                        <CardDescription>
-                            Latest updates in your organization
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="space-y-3">
-                            <div className="flex items-center space-x-3">
-                                <div className="h-2 w-2 bg-emerald-500 rounded-full"></div>
-                                <p className="text-sm text-foreground">Organization created successfully</p>
-                            </div>
-                            <div className="flex items-center space-x-3">
-                                <div className="h-2 w-2 bg-blue-500 rounded-full"></div>
-                                <p className="text-sm text-foreground">Default hiring process configured</p>
-                            </div>
-                            {isTrialActive && (
-                                <div className="flex items-center space-x-3">
-                                    <div className="h-2 w-2 bg-blue-500 rounded-full"></div>
-                                    <p className="text-sm text-foreground">Free trial active - {trialEndsAt ? Math.ceil((trialEndsAt.getTime() - Date.now()) / (1000 * 60 * 60 * 24)) : '14'} days remaining</p>
-                                </div>
-                            )}
-                            {needsPayment && (
-                                <div className="flex items-center space-x-3">
-                                    <div className="h-2 w-2 bg-amber-500 rounded-full"></div>
-                                    <p className="text-sm text-foreground">Complete subscription setup to unlock all features</p>
-                                </div>
-                            )}
-                        </div>
-                    </CardContent>
-                </Card>
-
+            {/* Getting Started */}
+            <div className="max-w-2xl">
                 <Card>
                     <CardHeader>
                         <CardTitle>Getting Started</CardTitle>
@@ -208,33 +173,36 @@ export default async function OrganizationDashboard({ params }: { params: Promis
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <div className="space-y-3">
-                            <div className="flex items-center space-x-3">
-                                <div className="h-2 w-2 bg-emerald-500 rounded-full"></div>
-                                <p className="text-sm text-foreground">✓ Organization setup complete</p>
+                        <div className="space-y-4">
+                            <div className="flex items-center justify-between">
+                                <div className="flex items-center space-x-3">
+                                    <div className={`h-2 w-2 rounded-full ${hasActiveSubscription ? 'bg-emerald-500' : 'bg-muted'}`}></div>
+                                    <p className={`text-sm ${hasActiveSubscription ? 'text-foreground' : 'text-muted-foreground'}`}>
+                                        {hasActiveSubscription ? '✓ Subscription active' : 'Complete subscription setup'}
+                                    </p>
+                                </div>
                             </div>
+
                             <div className="flex items-center space-x-3">
-                                <div className={`h-2 w-2 rounded-full ${hasActiveSubscription ? 'bg-emerald-500' :
-                                    isTrialActive ? 'bg-blue-500' :
-                                        'bg-muted'
-                                    }`}></div>
-                                <p className={`text-sm ${(hasActiveSubscription || isTrialActive) ? 'text-foreground' : 'text-muted-foreground'}`}>
-                                    {hasActiveSubscription ? '✓ Subscription active' :
-                                        isTrialActive ? '✓ Free trial active' :
-                                            'Complete subscription setup'}
-                                </p>
+                                <div className={`h-2 w-2 rounded-full ${isOrgSetupComplete ? 'bg-emerald-500' : 'bg-muted'}`}></div>
+                                {isOrgSetupComplete ? (
+                                    <p className="text-sm text-foreground">✓ Organization setup complete</p>
+                                ) : (
+                                    <Link href={`/dashboard/org/${orgId}/settings`} className="text-sm text-muted-foreground hover:text-foreground hover:underline">
+                                        Add departments and locations
+                                    </Link>
+                                )}
                             </div>
+
                             <div className="flex items-center space-x-3">
-                                <div className="h-2 w-2 bg-muted rounded-full"></div>
-                                <p className="text-sm text-muted-foreground">Post your first job</p>
-                            </div>
-                            <div className="flex items-center space-x-3">
-                                <div className="h-2 w-2 bg-muted rounded-full"></div>
-                                <p className="text-sm text-muted-foreground">Share your job board link</p>
-                            </div>
-                            <div className="flex items-center space-x-3">
-                                <div className="h-2 w-2 bg-muted rounded-full"></div>
-                                <p className="text-sm text-muted-foreground">Review applications</p>
+                                <div className={`h-2 w-2 rounded-full ${hasJobs ? 'bg-emerald-500' : 'bg-muted'}`}></div>
+                                {hasJobs ? (
+                                    <p className="text-sm text-foreground">✓ First job posted</p>
+                                ) : (
+                                    <Link href={`/dashboard/org/${orgId}/jobs/new`} className="text-sm text-muted-foreground hover:text-foreground hover:underline">
+                                        Post your first job
+                                    </Link>
+                                )}
                             </div>
                         </div>
                     </CardContent>

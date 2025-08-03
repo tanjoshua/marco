@@ -7,13 +7,11 @@ import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { createCheckoutSession } from '@/lib/actions/organization-actions';
 import { toast } from 'sonner';
-import { CreditCard, AlertTriangle, CheckCircle, Clock } from 'lucide-react';
+import { CreditCard, AlertTriangle, CheckCircle } from 'lucide-react';
 
 interface BillingStatusProps {
     organizationId: string;
     hasActiveSubscription?: boolean;
-    isTrialActive?: boolean;
-    trialEndsAt?: Date;
     currentPlan?: 'basic' | 'pro';
     showUpgradeOptions?: boolean;
 }
@@ -21,8 +19,6 @@ interface BillingStatusProps {
 export default function BillingStatus({
     organizationId,
     hasActiveSubscription = false,
-    isTrialActive = false,
-    trialEndsAt,
     currentPlan = 'basic',
     showUpgradeOptions = true
 }: BillingStatusProps) {
@@ -49,11 +45,6 @@ export default function BillingStatus({
             setIsCreatingCheckout(false);
         }
     };
-
-    // Calculate days remaining in trial
-    const trialDaysRemaining = trialEndsAt
-        ? Math.ceil((trialEndsAt.getTime() - Date.now()) / (1000 * 60 * 60 * 24))
-        : 0;
 
     if (hasActiveSubscription) {
         return (
@@ -88,69 +79,12 @@ export default function BillingStatus({
         );
     }
 
-    if (isTrialActive && trialDaysRemaining > 0) {
-        return (
-            <Card className="border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950">
-                <CardHeader className="pb-3">
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                            <Clock className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-                            <CardTitle className="text-blue-800 dark:text-blue-200">Free Trial Active</CardTitle>
-                        </div>
-                        <Badge variant="secondary" className="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
-                            {trialDaysRemaining} days left
-                        </Badge>
-                    </div>
-                </CardHeader>
-                <CardContent>
-                    <p className="text-sm text-blue-700 dark:text-blue-300 mb-4">
-                        You're currently on a free trial. Choose a plan to continue after your trial ends.
-                    </p>
-
-                    <div className="grid gap-3 md:grid-cols-2">
-                        <div className="border rounded-lg p-3 bg-background">
-                            <div className="flex items-center justify-between mb-2">
-                                <h4 className="font-medium">Basic Plan</h4>
-                                <span className="text-lg font-bold">$10<span className="text-sm font-normal">/month</span></span>
-                            </div>
-                            <p className="text-xs text-muted-foreground mb-3">Job board & application tracking</p>
-                            <Button
-                                onClick={() => handleStartCheckout('basic')}
-                                disabled={isCreatingCheckout}
-                                size="sm"
-                                className="w-full"
-                            >
-                                {isCreatingCheckout ? 'Loading...' : 'Choose Basic'}
-                            </Button>
-                        </div>
-
-                        <div className="border rounded-lg p-3 bg-background">
-                            <div className="flex items-center justify-between mb-2">
-                                <h4 className="font-medium">Pro Plan</h4>
-                                <span className="text-lg font-bold">$50<span className="text-sm font-normal">/month</span></span>
-                            </div>
-                            <p className="text-xs text-muted-foreground mb-3">Everything in Basic + AI features</p>
-                            <Button
-                                onClick={() => handleStartCheckout('pro')}
-                                disabled={isCreatingCheckout}
-                                size="sm"
-                                className="w-full"
-                            >
-                                {isCreatingCheckout ? 'Loading...' : 'Choose Pro'}
-                            </Button>
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
-        );
-    }
-
-    // No active subscription and trial expired/cancelled
+    // No active subscription
     return (
         <Alert className="border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950">
             <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
             <AlertDescription className="text-amber-800 dark:text-amber-200">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between w-full">
                     <div>
                         <strong>Complete your subscription setup</strong>
                         <p className="text-sm mt-1 text-amber-700 dark:text-amber-300">Choose a plan to access all features and continue using Marco.</p>

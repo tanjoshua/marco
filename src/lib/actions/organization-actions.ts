@@ -467,7 +467,6 @@ export async function createOrganization(name: string, slug: string, plan: 'basi
         plan: plan,
       },
       subscription_data: {
-        trial_period_days: 14, // 2 weeks free trial
         metadata: {
           organizationId: organization.id,
           workosUserId: userInfo.user.id,
@@ -552,7 +551,6 @@ export async function createCheckoutSession(organizationId: string, plan: 'basic
         plan: plan,
       },
       subscription_data: {
-        trial_period_days: 14, // 2 weeks free trial
         metadata: {
           organizationId: organizationId,
           workosUserId: userInfo.user.id,

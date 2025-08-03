@@ -26,6 +26,15 @@ export function getUserPlan(entitlements: string[]): 'unpaid' | 'basic' | 'pro' 
   return 'unpaid';
 }
 
+// Helper function to determine plan from subscription
+export function getPlanFromSubscription(subscription: Stripe.Subscription): 'basic' | 'pro' | 'unknown' {
+  const priceId = subscription.items.data[0]?.price.id;
+  
+  if (priceId === STRIPE_PRICE_IDS.basic) return 'basic';
+  if (priceId === STRIPE_PRICE_IDS.pro) return 'pro';
+  return 'unknown';
+}
+
 // Get subscription status from Stripe
 export async function getStripeSubscriptionStatus(stripeCustomerId: string) {
   try {
@@ -47,6 +56,7 @@ export async function getStripeSubscriptionStatus(stripeCustomerId: string) {
         isTrialActive: false,
         trialEndsAt: null,
         status: 'none' as const,
+        plan: null,
       };
     }
 
@@ -55,12 +65,15 @@ export async function getStripeSubscriptionStatus(stripeCustomerId: string) {
       ? new Date(activeSubscription.trial_end * 1000) 
       : null;
 
+    const plan = getPlanFromSubscription(activeSubscription);
+
     return {
       hasActiveSubscription: true,
       isTrialActive,
       trialEndsAt,
       status: activeSubscription.status,
       subscription: activeSubscription,
+      plan: plan === 'unknown' ? null : plan,
     };
   } catch (error) {
     console.error('Error fetching Stripe subscription:', error);
@@ -69,6 +82,7 @@ export async function getStripeSubscriptionStatus(stripeCustomerId: string) {
       isTrialActive: false,
       trialEndsAt: null,
       status: 'error' as const,
+      plan: null,
     };
   }
 }
