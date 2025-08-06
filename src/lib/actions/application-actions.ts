@@ -14,6 +14,7 @@ import { revalidatePath } from 'next/cache'
 import { uploadFile, validateFileType, validateFileSize } from '@/lib/services/blob-storage-service'
 import { getJobStages, getJobApplicationsWithRelations, getApplicationDetail } from '@/lib/services/job-service'
 import { parseResume, evaluateApplication } from '@/lib/services/ai-service'
+import { waitUntil } from '@vercel/functions'
 
 export async function getApplicationDetailAction(applicationId: string) {
   try {
@@ -197,20 +198,22 @@ export async function submitApplication(formData: FormData) {
         })
         .returning()
 
-      // Fire and forget: start background processing without blocking the response
-      processAiRecommendation(newApplication.id, {
-        id: job.id,
-        organizationId: job.organizationId,
-        title: job.title,
-        description: job.description,
-        aiRecommendationSystemPrompt: firstStage.aiRecommendationSystemPrompt
-      }, {
-        id: newApplication.id,
-        applicantName: newApplication.applicantName,
-        applicantEmail: newApplication.applicantEmail
-      }, recommendation.id).catch(error => {
-        console.error('AI recommendation processing error:', error)
-      })
+      // Use waitUntil to ensure AI processing completes before function termination
+      waitUntil(
+        processAiRecommendation(newApplication.id, {
+          id: job.id,
+          organizationId: job.organizationId,
+          title: job.title,
+          description: job.description,
+          aiRecommendationSystemPrompt: firstStage.aiRecommendationSystemPrompt
+        }, {
+          id: newApplication.id,
+          applicantName: newApplication.applicantName,
+          applicantEmail: newApplication.applicantEmail
+        }, recommendation.id).catch(error => {
+          console.error('AI recommendation processing error:', error)
+        })
+      )
     }
 
     // Revalidate any cached data
@@ -411,7 +414,7 @@ export async function triggerAiRecommendation(applicationId: string) {
       .returning()
 
     // Trigger AI recommendation processing
-    setTimeout(() => {
+    waitUntil(
       processAiRecommendation(applicationId, {
         id: job.id,
         organizationId: job.organizationId,
@@ -425,7 +428,7 @@ export async function triggerAiRecommendation(applicationId: string) {
       }, recommendation.id).catch(error => {
         console.error('Manual AI recommendation processing error:', error)
       })
-    }, 0)
+    )
 
     return {
       success: true,

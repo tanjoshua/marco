@@ -29,6 +29,7 @@
     "@radix-ui/react-tooltip": "^1.2.7",
     "@stripe/stripe-js": "^7.8.0",
     "@vercel/blob": "^1.1.1",
+    "@vercel/functions": "^2.2.8",
     "@workos-inc/authkit-nextjs": "^2.4.0",
     "@workos-inc/node": "^7.55.0",
     "ai": "^4.3.16",
