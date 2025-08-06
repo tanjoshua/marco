@@ -1,4 +1,4 @@
-import { put } from '@vercel/blob'
+import { put, del } from '@vercel/blob'
 
 export interface UploadResult {
   url: string
@@ -55,4 +55,13 @@ export function validateFileType(file: File): boolean {
 export function validateFileSize(file: File, maxSizeMB: number = 5): boolean {
   const maxSizeBytes = maxSizeMB * 1024 * 1024
   return file.size <= maxSizeBytes
+}
+
+export async function deleteFile(filePath: string): Promise<void> {
+  try {
+    await del(filePath)
+  } catch (error) {
+    console.error('Error deleting file from Vercel Blob:', error)
+    throw new Error('Failed to delete file')
+  }
 }

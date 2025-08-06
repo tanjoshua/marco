@@ -73,14 +73,15 @@ export default function ApplicationDetailClient({
         }
     }, [application.aiRecommendationStatus, application.id]);
 
-    const handleRecommendationUpdate = (userAcceptanceState: 'accepted' | 'rejected') => {
-        setApplication(prev => ({
-            ...prev,
-            applicationRecommendations: prev.applicationRecommendations ? {
-                ...prev.applicationRecommendations,
-                userAcceptanceState
-            } : null
-        }));
+    const handleRecommendationUpdate = async () => {
+        try {
+            const result = await getApplicationDetailAction(application.id);
+            if (result.success && result.application) {
+                setApplication(result.application);
+            }
+        } catch (error) {
+            console.error('Error refetching application:', error);
+        }
     };
 
     const updateStatus = async (newStatus: 'submitted' | 'under_review' | 'interview' | 'accepted' | 'rejected') => {

@@ -11,7 +11,7 @@ import {
 } from '@/lib/db/schema/applications'
 import { eq, and, asc } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
-import { uploadFile, validateFileType, validateFileSize } from '@/lib/services/blob-storage-service'
+import { uploadFile, validateFileType, validateFileSize, deleteFile } from '@/lib/services/blob-storage-service'
 import { getJobStages, getJobApplicationsWithRelations, getApplicationDetail } from '@/lib/services/job-service'
 import { parseResume, evaluateApplication } from '@/lib/services/ai-service'
 import { waitUntil } from '@vercel/functions'
@@ -29,6 +29,72 @@ export async function getApplicationDetailAction(applicationId: string) {
       success: false, 
       error: 'Failed to retrieve application details' 
     }
+  }
+}
+
+export async function deleteApplicationAction(applicationId: string, organizationId: string) {
+  try {
+    // Verify the application exists and belongs to the organization
+    const existingApplication = await db
+      .select()
+      .from(applications)
+      .where(and(
+        eq(applications.id, applicationId),
+        eq(applications.organizationId, organizationId)
+      ))
+      .limit(1);
+
+    if (existingApplication.length === 0) {
+      return {
+        success: false,
+        error: 'Application not found or you do not have permission to delete it'
+      };
+    }
+
+    // Fetch all documents associated with this application to delete from blob storage
+    const applicationDocuments = await db
+      .select()
+      .from(documents)
+      .where(and(
+        eq(documents.applicationId, applicationId),
+        eq(documents.organizationId, organizationId)
+      ));
+
+    // Delete files from blob storage first
+    const deletePromises = applicationDocuments.map(async (document) => {
+      try {
+        await deleteFile(document.filePath);
+      } catch (error) {
+        console.error(`Failed to delete file from blob storage: ${document.filePath}`, error);
+        // Continue with deletion even if blob deletion fails
+        // The database records will still be cleaned up
+      }
+    });
+
+    // Wait for all blob deletions to complete (with error handling)
+    await Promise.allSettled(deletePromises);
+
+    // Delete the application - cascade will handle AI recommendations and documents in DB
+    await db
+      .delete(applications)
+      .where(and(
+        eq(applications.id, applicationId),
+        eq(applications.organizationId, organizationId)
+      ));
+
+    // Revalidate the applications page to reflect changes
+    revalidatePath('/dashboard');
+
+    return {
+      success: true,
+      message: 'Application deleted successfully'
+    };
+  } catch (error) {
+    console.error('Error deleting application:', error);
+    return {
+      success: false,
+      error: 'Failed to delete application'
+    };
   }
 }
 

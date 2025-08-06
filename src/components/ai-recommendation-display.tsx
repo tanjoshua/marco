@@ -136,7 +136,7 @@ interface AIRecommendationDisplayProps {
     organizationId: string;
     showActions?: boolean;
     className?: string;
-    onRecommendationUpdate?: (userAcceptanceState: 'accepted' | 'rejected') => void;
+    onRecommendationUpdate?: () => void;
 }
 
 export default function AIRecommendationDisplay({
@@ -168,7 +168,7 @@ export default function AIRecommendationDisplay({
                 return;
             }
 
-            onRecommendationUpdate?.('accepted');
+            onRecommendationUpdate?.();
             toast.success("Recommendation accepted");
         } catch (error) {
             console.error("Error accepting recommendation:", error);
@@ -192,7 +192,7 @@ export default function AIRecommendationDisplay({
                 return;
             }
 
-            onRecommendationUpdate?.('rejected');
+            onRecommendationUpdate?.();
             toast.success("Recommendation ignored");
         } catch (error) {
             console.error("Error rejecting recommendation:", error);
