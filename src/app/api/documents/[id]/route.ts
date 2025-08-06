@@ -3,6 +3,7 @@ import { withAuth } from '@workos-inc/authkit-nextjs'
 import { db } from '@/lib/db'
 import { documents } from '@/lib/db/schema/applications'
 import { eq } from 'drizzle-orm'
+import { workos } from '@/lib/workos'
 
 export async function GET(
   request: NextRequest,
@@ -39,14 +40,21 @@ export async function GET(
 
     const document = documentResult[0]
 
-    // Get organization ID from user's active organization
-    const organizationId = userInfo.organizationId
-    if (!organizationId) {
+    // Get user's organization memberships to verify access
+    const orgMemberships = await workos.userManagement.listOrganizationMemberships({
+      userId: user.id
+    })
+
+    if (orgMemberships.data.length === 0) {
       return new NextResponse('No organization access', { status: 403 })
     }
 
-    // Verify user has access to this organization
-    if (document.organizationId !== organizationId) {
+    // Check if user has access to the document's organization
+    const hasAccess = orgMemberships.data.some(membership => 
+      membership.organizationId === document.organizationId
+    )
+
+    if (!hasAccess) {
       console.error('User does not have access to organization')
       return new NextResponse('Access denied', { status: 403 })
     }
