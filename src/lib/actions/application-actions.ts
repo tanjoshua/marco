@@ -124,7 +124,7 @@ export async function submitApplication(formData: FormData) {
       if (!validateFileType(resumeFile)) {
         return {
           success: false,
-          error: 'Invalid file type. Please upload PDF, DOC, DOCX, or TXT files only.'
+          error: 'Invalid file type. Please upload PDF, DOC, DOCX, TXT, or Markdown files only.'
         }
       }
 

@@ -45,6 +45,8 @@ export function validateFileType(file: File): boolean {
     'application/msword',
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     'text/plain',
+    'text/markdown',
+    'text/x-markdown',
   ]
   
   return allowedTypes.includes(file.type)

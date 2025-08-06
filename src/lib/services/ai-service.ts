@@ -14,7 +14,8 @@ const evaluationSchema = z.object({
 });
 
 /**
- * Parses a resume document (PDF) and extracts relevant information as markdown
+ * Parses a resume document and extracts relevant information as markdown
+ * Supports PDF, DOC, DOCX, TXT, and Markdown files
  */
 export async function parseResume(resumeUrl: string) {
   try {
@@ -24,10 +25,34 @@ export async function parseResume(resumeUrl: string) {
       throw new Error('Failed to download resume');
     }
 
-    // Get the file data
-    const fileData = await response.arrayBuffer();
+    // Get the content type from the response headers
+    const contentType = response.headers.get('content-type') || '';
+    
+    // For text files, read directly as text
+    if (contentType.includes('text/plain') || contentType.includes('text/markdown') || contentType.includes('text/x-markdown')) {
+      const textContent = await response.text();
+      
+      // If it's already markdown, return as-is
+      if (contentType.includes('markdown')) {
+        return textContent;
+      }
+      
+      // For plain text, format it nicely
+      return `# Resume\n\n${textContent}`;
+    }
 
-    // Use OpenAI to parse the PDF resume and return markdown
+    // For binary files (PDF, DOC, DOCX), use OpenAI to parse
+    const fileData = await response.arrayBuffer();
+    
+    // Determine the correct MIME type for OpenAI
+    let mimeType = 'application/pdf'; // default
+    if (contentType.includes('application/msword')) {
+      mimeType = 'application/msword';
+    } else if (contentType.includes('application/vnd.openxmlformats-officedocument.wordprocessingml.document')) {
+      mimeType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    }
+
+    // Use OpenAI to parse the binary resume and return markdown
     const result = await generateText({
       model: openai.chat('gpt-4-turbo'),
       messages: [
@@ -45,7 +70,7 @@ export async function parseResume(resumeUrl: string) {
             {
               type: 'file',
               data: Buffer.from(fileData),
-              mimeType: 'application/pdf',
+              mimeType: mimeType,
             }
           ]
         }

@@ -35,11 +35,18 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
     }
 
     const validateFile = (file: File): string | null => {
-        const allowedTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+        const allowedTypes = [
+            'application/pdf',
+            'application/msword',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'text/plain',
+            'text/markdown',
+            'text/x-markdown'
+        ];
         const maxSize = 5 * 1024 * 1024; // 5MB
 
         if (!allowedTypes.includes(file.type)) {
-            return 'Invalid file type. Please upload PDF, DOC, or DOCX files only.';
+            return 'Invalid file type. Please upload PDF, DOC, DOCX, TXT, or Markdown files only.';
         }
 
         if (file.size > maxSize) {
@@ -145,7 +152,7 @@ export function ApplicationForm({ job }: ApplicationFormProps) {
                     <div className="space-y-4">
                         <FileUpload
                             label="Resume"
-                            description="Upload your resume (PDF, DOC, or DOCX format, max 5MB)"
+                            description="Upload your resume (PDF, DOC, DOCX, TXT, or Markdown format, max 5MB)"
                             onFileSelect={handleFileSelect}
                             onFileRemove={handleFileRemove}
                             selectedFile={selectedFile}

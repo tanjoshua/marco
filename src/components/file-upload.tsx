@@ -23,7 +23,7 @@ interface FileUploadProps {
 export function FileUpload({
     onFileSelect,
     onFileRemove,
-    acceptedTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+    acceptedTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain', 'text/markdown', 'text/x-markdown'],
     maxSize = 5 * 1024 * 1024, // 5MB
     label,
     description,
@@ -45,7 +45,7 @@ export function FileUpload({
 
     const validateFile = (file: File): string | null => {
         if (!acceptedTypes.includes(file.type)) {
-            return 'Invalid file type. Please upload PDF, DOC, or DOCX files only.';
+            return 'Invalid file type. Please upload PDF, DOC, DOCX, TXT, or Markdown files only.';
         }
 
         if (file.size > maxSize) {

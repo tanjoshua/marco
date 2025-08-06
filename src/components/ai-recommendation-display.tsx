@@ -193,7 +193,7 @@ export default function AIRecommendationDisplay({
             }
 
             onRecommendationUpdate?.('rejected');
-            toast.success("Recommendation noted but not followed");
+            toast.success("Recommendation ignored");
         } catch (error) {
             console.error("Error rejecting recommendation:", error);
             toast.error("Error", {
@@ -234,7 +234,7 @@ export default function AIRecommendationDisplay({
                                 </Badge>
                             ) : application.applicationRecommendations.userAcceptanceState === 'rejected' ? (
                                 <Badge variant="outline" className="text-xs bg-background">
-                                    Noted
+                                    Ignored
                                 </Badge>
                             ) : (
                                 <div className="flex gap-1">
@@ -249,7 +249,7 @@ export default function AIRecommendationDisplay({
                                             }
                                         }}
                                     >
-                                        Note
+                                        Ignore
                                     </Button>
                                     <Button
                                         size="sm"
