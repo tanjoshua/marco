@@ -8,40 +8,43 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Building2, BriefcaseBusiness, Globe, Plus } from "lucide-react";
 import Link from "next/link";
-import { getUserPlan, getStripeSubscriptionStatus } from "@/lib/stripe";
+import { getStripeSubscriptionStatus } from "@/lib/stripe";
 import { getOrganizationLocations, getOrganizationDepartments } from "@/lib/services/organization-service";
 import { getOrganizationJobs } from "@/lib/services/job-service";
+import { getUserAccess } from "@/lib/services/access-control-service";
 
 export default async function OrganizationDashboard({ params }: { params: Promise<{ orgId: string }> }) {
     const { orgId } = await params;
 
     // Get organization and user info
-    const [organization, userInfo, departments, locations, jobs] = await Promise.all([
+    const [organization, userInfo, departments, locations, jobs, userAccess] = await Promise.all([
         workos.organizations.getOrganization(orgId),
         withAuth({ ensureSignedIn: true }),
         getOrganizationDepartments(orgId),
         getOrganizationLocations(orgId),
-        getOrganizationJobs(orgId)
+        getOrganizationJobs(orgId),
+        getUserAccess(orgId)
     ]);
 
     if (!organization) {
         return <div>Organization not found</div>;
     }
 
-    // Get subscription status from Stripe if available
+    // Get subscription status from Stripe if available (for debug info)
     let stripeStatus = null;
     if (organization.stripeCustomerId) {
         stripeStatus = await getStripeSubscriptionStatus(organization.stripeCustomerId);
     }
 
-    // Combine WorkOS entitlements with Stripe subscription status
-    const entitlements = userInfo.entitlements || [];
-    const userPlan = getUserPlan(entitlements);
-    const hasActiveSubscription = userPlan !== 'unpaid';
+    // Use access control service results
+    const hasActiveSubscription = userAccess.hasAccess && !userAccess.isTrialActive;
+    const isTrialActive = userAccess.isTrialActive;
+    const trialEndsAt = userAccess.trialEndsAt;
+    const currentPlan = userAccess.plan || 'basic';
 
     // Payment status logic:
     const hasStripeCustomer = !!organization.stripeCustomerId;
-    const needsPayment = hasStripeCustomer && !hasActiveSubscription;
+    const needsPayment = hasStripeCustomer && !userAccess.hasAccess;
 
     // Organization setup completion checks
     const hasLocations = locations.length > 0;
@@ -76,12 +79,15 @@ export default async function OrganizationDashboard({ params }: { params: Promis
                         <CardTitle className="text-sm text-amber-800 dark:text-amber-200">Debug Info (Dev Only)</CardTitle>
                     </CardHeader>
                     <CardContent className="text-sm text-amber-700 dark:text-amber-300">
-                        <p><strong>Entitlements:</strong> {entitlements.length > 0 ? entitlements.join(', ') : 'None'}</p>
+                        <p><strong>Entitlements:</strong> {(userInfo.entitlements?.length || 0) > 0 ? userInfo.entitlements!.join(', ') : 'None'}</p>
                         <p><strong>Has Active Subscription:</strong> {hasActiveSubscription ? 'Yes' : 'No'}</p>
                         <p><strong>Has Stripe Customer:</strong> {hasStripeCustomer ? 'Yes' : 'No'}</p>
                         <p><strong>Stripe Status:</strong> {stripeStatus?.status || 'N/A'}</p>
+                        <p><strong>Is Trial Active:</strong> {isTrialActive ? 'Yes' : 'No'}</p>
+                        {trialEndsAt && <p><strong>Trial Ends:</strong> {trialEndsAt.toLocaleDateString()}</p>}
                         <p><strong>Needs Payment:</strong> {needsPayment ? 'Yes' : 'No'}</p>
-                        <p><strong>Current Plan:</strong> {userPlan}</p>
+                        <p><strong>Current Plan:</strong> {currentPlan}</p>
+                        <p><strong>Access Source:</strong> {userAccess.source}</p>
                         <hr className="my-2" />
                         <p><strong>Departments:</strong> {departments.length}</p>
                         <p><strong>Locations:</strong> {locations.length}</p>
@@ -91,12 +97,14 @@ export default async function OrganizationDashboard({ params }: { params: Promis
                 </Card>
             )}
 
-            {/* Billing Status - Show when payment needed */}
-            {needsPayment && (
+            {/* Billing Status - Show for trial active or payment needed */}
+            {(needsPayment || isTrialActive) && (
                 <BillingStatus
                     organizationId={orgId}
                     hasActiveSubscription={hasActiveSubscription}
-                    currentPlan={userPlan === 'unpaid' ? 'basic' : userPlan}
+                    isTrialActive={isTrialActive}
+                    trialEndsAt={trialEndsAt}
+                    currentPlan={currentPlan}
                     showUpgradeOptions={true}
                 />
             )}
@@ -176,9 +184,14 @@ export default async function OrganizationDashboard({ params }: { params: Promis
                         <div className="space-y-4">
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center space-x-3">
-                                    <div className={`h-2 w-2 rounded-full ${hasActiveSubscription ? 'bg-emerald-500' : 'bg-muted'}`}></div>
-                                    <p className={`text-sm ${hasActiveSubscription ? 'text-foreground' : 'text-muted-foreground'}`}>
-                                        {hasActiveSubscription ? '✓ Subscription active' : 'Complete subscription setup'}
+                                    <div className={`h-2 w-2 rounded-full ${hasActiveSubscription ? 'bg-emerald-500' :
+                                        isTrialActive ? 'bg-blue-500' :
+                                            'bg-muted'
+                                        }`}></div>
+                                    <p className={`text-sm ${(hasActiveSubscription || isTrialActive) ? 'text-foreground' : 'text-muted-foreground'}`}>
+                                        {hasActiveSubscription ? '✓ Subscription active' :
+                                            isTrialActive ? `✓ ${currentPlan.charAt(0).toUpperCase() + currentPlan.slice(1)} plan trial active` :
+                                                'Complete subscription setup'}
                                     </p>
                                 </div>
                             </div>

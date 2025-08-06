@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+// import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
 import { createOrganization } from "@/lib/actions/organization-actions";
@@ -110,7 +110,7 @@ export default function OrganizationOnboarding({ user }: OrganizationOnboardingP
                         </CardHeader>
                         <CardContent className="text-center">
                             <ul className="text-sm text-muted-foreground mb-6 space-y-2">
-                                <li>• You'll be the organization admin</li>
+                                <li>• You&apos;ll be the organization admin</li>
                                 <li>• Invite team members later</li>
                                 <li>• Full control over settings and job postings</li>
                             </ul>
@@ -258,7 +258,7 @@ export default function OrganizationOnboarding({ user }: OrganizationOnboardingP
                 <Alert className="border-muted">
                     <Users className="h-4 w-4" />
                     <AlertDescription className="text-sm">
-                        <strong>Already part of a team?</strong> If you're supposed to join an existing organization,
+                        <strong>Already part of a team?</strong> If you&apos;re supposed to join an existing organization,
                         ask your team admin to send you an invitation to their Marco workspace.
                         Check your email for any pending invitations.
                     </AlertDescription>

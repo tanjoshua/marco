@@ -1,14 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Building2, MapPin, Users, Settings } from "lucide-react";
+import { Building2, MapPin, Users, Settings, CreditCard } from "lucide-react";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Organization } from "@workos-inc/node";
 
 interface OrganizationTabsProps {
     organization: Organization;
-    activeTab: "locations" | "departments" | "stage-templates";
+    activeTab: "locations" | "departments" | "stage-templates" | "billing";
     children: React.ReactNode;
 }
 
@@ -48,6 +48,10 @@ export default function OrganizationTabs({ organization, activeTab, children }: 
                     <TabsTrigger value="stage-templates" className="flex items-center gap-2">
                         <Settings className="h-4 w-4" />
                         Stage Templates
+                    </TabsTrigger>
+                    <TabsTrigger value="billing" className="flex items-center gap-2">
+                        <CreditCard className="h-4 w-4" />
+                        Billing
                     </TabsTrigger>
                 </TabsList>
                 <div className="mt-6">

@@ -571,3 +571,62 @@ export async function createCheckoutSession(organizationId: string, plan: 'basic
     }
   }
 }
+
+// Create Stripe Customer Portal session
+export async function createCustomerPortalSession(organizationId: string) {
+  try {
+    const userInfo = await withAuth({ ensureSignedIn: true })
+    if (!userInfo || !userInfo.user) {
+      return {
+        success: false,
+        error: 'Authentication required'
+      }
+    }
+
+    // Get the organization to verify user has access and get Stripe customer ID
+    const organization = await workos.organizations.getOrganization(organizationId)
+    if (!organization) {
+      return {
+        success: false,
+        error: 'Organization not found'
+      }
+    }
+
+    // Verify user is a member of this organization
+    const memberships = await workos.userManagement.listOrganizationMemberships({
+      userId: userInfo.user.id,
+      organizationId: organizationId
+    })
+
+    if (!memberships.data.length) {
+      return {
+        success: false,
+        error: 'Access denied'
+      }
+    }
+
+    if (!organization.stripeCustomerId) {
+      return {
+        success: false,
+        error: 'Billing not set up for this organization'
+      }
+    }
+
+    // Create customer portal session
+    const portalSession = await stripe.billingPortal.sessions.create({
+      customer: organization.stripeCustomerId,
+      return_url: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/dashboard/org/${organizationId}/settings/billing`,
+    })
+
+    return {
+      success: true,
+      portalUrl: portalSession.url
+    }
+  } catch (error) {
+    console.error('Create customer portal session error:', error)
+    return {
+      success: false,
+      error: 'Failed to create billing portal session'
+    }
+  }
+}
