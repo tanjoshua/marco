@@ -459,6 +459,7 @@ export async function createOrganization(name: string, slug: string, plan: 'basi
         },
       ],
       mode: 'subscription',
+      allow_promotion_codes: true,
       success_url: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/dashboard/org/${organization.id}?setup=success`,
       cancel_url: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/dashboard/org/${organization.id}?setup=cancelled&plan=${plan}`,
       metadata: {
@@ -543,6 +544,7 @@ export async function createCheckoutSession(organizationId: string, plan: 'basic
         },
       ],
       mode: 'subscription',
+      allow_promotion_codes: true,
       success_url: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/dashboard/org/${organizationId}?setup=success`,
       cancel_url: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/dashboard/org/${organizationId}?setup=cancelled&plan=${plan}`,
       metadata: {
