@@ -15,20 +15,14 @@ interface BillingContentProps {
     organizationId: string;
     organization: Organization;
     hasActiveSubscription: boolean;
-    isTrialActive?: boolean;
-    trialEndsAt?: Date;
     currentPlan: 'basic' | 'pro';
-    stripeStatus: any; // eslint-disable-line @typescript-eslint/no-explicit-any
 }
 
 export default function BillingContent({
     organizationId,
     organization,
     hasActiveSubscription,
-    isTrialActive = false,
-    trialEndsAt,
-    currentPlan,
-    stripeStatus
+    currentPlan
 }: BillingContentProps) {
     const [isCreatingCheckout, setIsCreatingCheckout] = useState(false);
 
@@ -55,104 +49,9 @@ export default function BillingContent({
     };
 
     const hasStripeCustomer = !!organization.stripeCustomerId;
-    const needsPayment = hasStripeCustomer && !hasActiveSubscription && !isTrialActive;
+    const needsPayment = hasStripeCustomer && !hasActiveSubscription;
 
-    // Calculate days remaining in trial
-    const trialDaysRemaining = trialEndsAt
-        ? Math.ceil((trialEndsAt.getTime() - Date.now()) / (1000 * 60 * 60 * 24))
-        : 0;
 
-    if (isTrialActive && trialDaysRemaining > 0) {
-        return (
-            <div className="space-y-6">
-                {/* Trial Status */}
-                <Card className="border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950">
-                    <CardHeader>
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                                <Clock className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-                                <CardTitle className="text-blue-800 dark:text-blue-200">
-                                    Free Trial Active
-                                </CardTitle>
-                            </div>
-                            <Badge variant="secondary" className="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
-                                {trialDaysRemaining} days left
-                            </Badge>
-                        </div>
-                        <CardDescription className="text-blue-700 dark:text-blue-300">
-                            You&apos;re currently on a free trial of the {currentPlan} plan. Your subscription will automatically start after the trial period.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="flex flex-col sm:flex-row gap-3">
-                            <BillingPortalButton organizationId={organizationId} />
-                            {currentPlan === 'basic' && (
-                                <Button
-                                    onClick={() => handleStartCheckout('pro')}
-                                    disabled={isCreatingCheckout}
-                                    size="sm"
-                                    className="sm:w-auto"
-                                >
-                                    {isCreatingCheckout ? 'Loading...' : 'Upgrade to Pro'}
-                                </Button>
-                            )}
-                        </div>
-                    </CardContent>
-                </Card>
-
-                {/* Trial Plan Details */}
-                <div className="grid gap-4 md:grid-cols-2">
-                    <Card>
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-sm font-medium">Trial Plan</CardTitle>
-                            <DollarSign className="h-4 w-4 text-muted-foreground" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold">
-                                {currentPlan.charAt(0).toUpperCase() + currentPlan.slice(1)}
-                            </div>
-                            <p className="text-xs text-muted-foreground">
-                                ${currentPlan === 'basic' ? '10' : '50'}/month after trial
-                            </p>
-                        </CardContent>
-                    </Card>
-
-                    <Card>
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-sm font-medium">Trial Ends</CardTitle>
-                            <Calendar className="h-4 w-4 text-muted-foreground" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold text-blue-600">
-                                {trialEndsAt?.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                            </div>
-                            <p className="text-xs text-muted-foreground">
-                                Billing starts automatically
-                            </p>
-                        </CardContent>
-                    </Card>
-                </div>
-
-                {/* Trial Policy */}
-                <Card>
-                    <CardHeader>
-                        <CardTitle className="flex items-center gap-2">
-                            <CreditCard className="h-5 w-5" />
-                            Trial Information
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="space-y-3 text-sm text-muted-foreground">
-                            <p>• Your {currentPlan} plan trial ends on {trialEndsAt?.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
-                            <p>• Billing will start automatically at ${currentPlan === 'basic' ? '10' : '50'}/month</p>
-                            <p>• You can cancel anytime through the billing portal</p>
-                            <p>• 14-day money-back guarantee after trial ends</p>
-                        </div>
-                    </CardContent>
-                </Card>
-            </div>
-        );
-    }
 
     if (hasActiveSubscription) {
         return (
@@ -217,7 +116,7 @@ export default function BillingContent({
                         <CardContent>
                             <div className="text-2xl font-bold text-emerald-600">Active</div>
                             <p className="text-xs text-muted-foreground">
-                                {stripeStatus?.status === 'active' ? 'Subscription is current' : 'Good standing'}
+                                Subscription is current
                             </p>
                         </CardContent>
                     </Card>

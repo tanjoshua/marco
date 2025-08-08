@@ -1,7 +1,6 @@
 import { workos } from "@/lib/workos";
 import { withAuth } from "@workos-inc/authkit-nextjs";
-import { getStripeSubscriptionStatus } from "@/lib/stripe";
-import { getUserAccess } from "@/lib/services/access-control-service";
+import { hasActiveSubscription, getUserPlan } from "@/lib/services/access-control-service";
 import OrganizationTabs from "../tabs";
 import BillingContent from "./content";
 
@@ -9,37 +8,28 @@ export default async function BillingSettingsPage({ params }: { params: Promise<
     const { orgId } = await params;
 
     // Get organization and user info
-    const [organization, , userAccess] = await Promise.all([
+    const [organization] = await Promise.all([
         workos.organizations.getOrganization(orgId),
-        withAuth({ ensureSignedIn: true }),
-        getUserAccess(orgId)
+        withAuth({ ensureSignedIn: true })
     ]);
 
     if (!organization) {
         return <div>Organization not found</div>;
     }
 
-    // Get subscription status from Stripe if available (for additional info)
-    let stripeStatus = null;
-    if (organization.stripeCustomerId) {
-        stripeStatus = await getStripeSubscriptionStatus(organization.stripeCustomerId);
-    }
-
-    // Use access control service results
-    const hasActiveSubscription = userAccess.hasAccess && !userAccess.isTrialActive;
-    const isTrialActive = userAccess.isTrialActive;
-    const currentPlan = userAccess.plan || 'basic';
+    // Get subscription and plan info using simplified functions
+    const [subscriptionActive, currentPlan] = await Promise.all([
+        hasActiveSubscription(orgId),
+        getUserPlan(orgId)
+    ]);
 
     return (
         <OrganizationTabs organization={organization} activeTab="billing">
             <BillingContent
                 organizationId={orgId}
                 organization={organization}
-                hasActiveSubscription={hasActiveSubscription}
-                isTrialActive={isTrialActive}
-                trialEndsAt={userAccess.trialEndsAt}
-                currentPlan={currentPlan}
-                stripeStatus={stripeStatus}
+                hasActiveSubscription={subscriptionActive}
+                currentPlan={currentPlan || 'basic'}
             />
         </OrganizationTabs>
     );
