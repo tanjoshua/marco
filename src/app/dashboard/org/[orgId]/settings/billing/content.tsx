@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { CheckCircle, CreditCard, AlertTriangle, Calendar, DollarSign, Clock } from "lucide-react";
+import { CheckCircle, CreditCard, AlertTriangle, Calendar, DollarSign } from "lucide-react";
 import { Organization } from "@workos-inc/node";
 import BillingPortalButton from "@/components/billing-portal-button";
 import { createCheckoutSession } from "@/lib/actions/organization-actions";

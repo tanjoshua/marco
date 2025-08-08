@@ -1,5 +1,4 @@
 import { workos } from "@/lib/workos";
-import { withAuth } from "@workos-inc/authkit-nextjs";
 import { stripe } from "@/lib/stripe";
 
 /**
