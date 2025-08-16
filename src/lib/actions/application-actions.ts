@@ -356,30 +356,6 @@ export async function getApplicationRecommendation(applicationId: string, organi
   }
 }
 
-export async function updateRecommendationAcceptance(
-  recommendationId: string, 
-  organizationId: string, 
-  accepted: boolean
-) {
-  try {
-    await db
-      .update(applicationRecommendations)
-      .set({
-        userAcceptanceState: accepted ? userAcceptanceStateEnum.enumValues[1] : userAcceptanceStateEnum.enumValues[2], // 'accepted' : 'rejected'
-        updatedAt: new Date(),
-      })
-      .where(eq(applicationRecommendations.id, recommendationId));
-
-    return { success: true };
-  } catch (error) {
-    console.error('Error updating recommendation acceptance:', error)
-    return { 
-      success: false, 
-      error: 'Failed to update recommendation' 
-    }
-  }
-}
-
 /**
  * Manually trigger AI recommendation for an existing application
  * This is useful for:

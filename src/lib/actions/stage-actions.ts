@@ -3,7 +3,7 @@
 import { db } from '@/lib/db'
 import { jobs, jobStages } from '@/lib/db/schema/jobs'
 import { applications, applicationRecommendations, userAcceptanceStateEnum } from '@/lib/db/schema/applications'
-import { eq, asc } from 'drizzle-orm'
+import { eq, asc, and } from 'drizzle-orm'
 import { withAuth } from "@workos-inc/authkit-nextjs"
 
 export interface MoveApplicationToStageParams {
@@ -77,6 +77,23 @@ export async function updateRecommendationAcceptance(
   isAccepted: boolean
 ) {
   try {
+    // First, get the recommendation details to check if we need to move the applicant
+    const [recommendation] = await db
+      .select({
+        id: applicationRecommendations.id,
+        applicationId: applicationRecommendations.applicationId,
+        jobStageId: applicationRecommendations.jobStageId,
+        recommendation: applicationRecommendations.recommendation,
+      })
+      .from(applicationRecommendations)
+      .where(eq(applicationRecommendations.id, recommendationId))
+      .limit(1);
+
+    if (!recommendation) {
+      return { error: "Recommendation not found" };
+    }
+
+    // Update the recommendation acceptance state
     await db
       .update(applicationRecommendations)
       .set({
@@ -84,6 +101,43 @@ export async function updateRecommendationAcceptance(
         updatedAt: new Date(),
       })
       .where(eq(applicationRecommendations.id, recommendationId));
+
+    // If accepting a "move_to_next_stage" recommendation, actually move the applicant
+    if (isAccepted && recommendation.recommendation === 'move_to_next_stage') {
+      // Get the current stage details
+      const [currentStage] = await db
+        .select({
+          stageOrder: jobStages.stageOrder,
+          jobId: jobStages.jobId,
+        })
+        .from(jobStages)
+        .where(eq(jobStages.id, recommendation.jobStageId))
+        .limit(1);
+
+      if (currentStage) {
+        // Find the next stage by order
+        const [nextStage] = await db
+          .select({
+            id: jobStages.id,
+          })
+          .from(jobStages)
+          .where(and(
+            eq(jobStages.jobId, currentStage.jobId),
+            eq(jobStages.stageOrder, currentStage.stageOrder + 1)
+          ))
+          .limit(1);
+
+        if (nextStage) {
+          // Move the applicant to the next stage
+          await db
+            .update(applications)
+            .set({
+              currentStageId: nextStage.id,
+            })
+            .where(eq(applications.id, recommendation.applicationId));
+        }
+      }
+    }
 
     return { success: true };
   } catch (error) {
