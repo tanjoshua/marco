@@ -134,7 +134,6 @@ const getAIRecommendationDisplay = (app: ApplicationType) => {
 interface AIRecommendationDisplayProps {
     application: ApplicationType;
     organizationId: string;
-    showActions?: boolean;
     className?: string;
     onRecommendationUpdate?: () => void;
 }
@@ -142,7 +141,6 @@ interface AIRecommendationDisplayProps {
 export default function AIRecommendationDisplay({
     application,
     organizationId,
-    showActions = true,
     className,
     onRecommendationUpdate
 }: AIRecommendationDisplayProps) {
@@ -226,8 +224,8 @@ export default function AIRecommendationDisplay({
                         <span className={getRecommendationTextClass(application.applicationRecommendations?.recommendation)}>
                             {aiRecommendation.label}
                         </span>
-                        {/* Action buttons */}
-                        {showActions && application.applicationRecommendations && (
+                        {/* Action buttons - only show when AI analysis is completed and we have a recommendation */}
+                        {application.applicationRecommendations && application.aiRecommendationStatus === 'completed' && (
                             application.applicationRecommendations.userAcceptanceState === 'accepted' ? (
                                 <Badge variant="outline" className="text-xs bg-background">
                                     Accepted
